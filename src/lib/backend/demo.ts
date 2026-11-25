@@ -17,7 +17,7 @@ interface Store {
   clients: (ClientDetails & { passwordHash: string })[];
   invoices: (Invoice & { clientId: number })[];
   services: (Service & { clientId: number; invoiceId: number })[];
-  tickets: (Ticket & { clientId: number; message: string })[];
+  tickets: (Ticket & { clientId: number; message: string; replies?: { name: string; date: string; message: string; staff: boolean }[] })[];
 }
 
 const FILE = path.join(process.cwd(), "data", "demo-store.json");
@@ -199,6 +199,37 @@ export const demoBackend: Backend = {
     store.tickets.push({ id, tid, clientId, subject, message, status: "Open", lastReply: new Date().toISOString(), department: dept });
     await save(store);
     return { tid };
+  },
+
+  async ticket(clientId, ticketId) {
+    const t = (await load()).tickets.find((x) => x.id === ticketId && x.clientId === clientId);
+    if (!t) return null;
+    const { message, replies = [], clientId: _c, ...rest } = t;
+    void _c;
+    return { ...rest, messages: [{ name: "You", date: rest.lastReply, message, staff: false }, ...replies] };
+  },
+
+  async replyTicket(clientId, ticketId, message) {
+    const store = await load();
+    const t = store.tickets.find((x) => x.id === ticketId && x.clientId === clientId);
+    if (!t) throw new BackendError("Ticket not found.");
+    const date = new Date().toISOString();
+    (t.replies ??= []).push({ name: "You", date, message, staff: false });
+    t.lastReply = date;
+    t.status = "Customer-Reply";
+    await save(store);
+  },
+
+  async updateProfile(clientId, input) {
+    const store = await load();
+    const c = store.clients.find((x) => x.id === clientId);
+    if (!c) throw new BackendError("Account not found.");
+    Object.assign(c, input);
+    await save(store);
+  },
+
+  async resetPassword() {
+    // demo store has no email; nothing to send
   },
 
   async tldPrice() {

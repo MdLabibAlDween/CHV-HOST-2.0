@@ -7,7 +7,7 @@ import { loginAction, registerAction, type FormState } from "@/app/actions/custo
 export const inputCls =
   "w-full rounded-lg border border-line bg-surface-2 px-4 py-3 text-heading placeholder:text-ink-dim/50 focus:border-blue-400 focus:outline-none";
 
-const DIVISIONS = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Barishal", "Sylhet", "Rangpur", "Mymensingh"];
+export const DIVISIONS = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Barishal", "Sylhet", "Rangpur", "Mymensingh"];
 
 function Label({ text, children }: { text: string; children: React.ReactNode }) {
   return (
@@ -36,6 +36,9 @@ export function LoginForm({ next }: { next: string }) {
       <Label text="Password">
         <input name="password" type="password" required autoComplete="current-password" className={inputCls} />
       </Label>
+      <p className="-mt-2 text-right text-sm">
+        <Link href="/forgot-password" className="text-ink-dim hover:text-heading">Forgot password?</Link>
+      </p>
       <label className="flex items-center gap-2 text-sm text-ink-dim">
         <input type="checkbox" name="remember" defaultChecked className="h-4 w-4 accent-blue-600" /> Keep me signed in for 30 days
       </label>

@@ -38,11 +38,11 @@ export default async function Home() {
   const hero = content.hero.slides[0];
   const [headline, highlight] = hero.title.split("|");
   const allHostingGids = SERVICES.filter((s) => s.menu === "Hosting").flatMap((s) => content.groupMap[s.slug] ?? []);
-  const groups: PlanGroup[] = SERVICES.filter((s) => s.menu === "Hosting")
-    .map((s) => ({
+  const groups: PlanGroup[] = SERVICES.map((s) => ({
       slug: s.slug,
       title: s.title,
       short: s.short,
+      menu: s.menu,
       products: catalog.products.filter((p) => (content.groupMap[s.slug] ?? []).includes(p.gid)),
     }))
     .filter((g) => g.products.length);
@@ -137,7 +137,7 @@ export default async function Home() {
       {/* ───────── PLANS ───────── */}
       <section id="plans" className="scroll-mt-28 border-t border-white/10 bg-white/[0.02] py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionTitle eyebrow="Plans" title="Plans built for every budget" sub="All plans include cPanel, LiteSpeed, free SSL, daily backups and 24/7 support." />
+          <SectionTitle eyebrow="Plans" title="Plans built for every budget" sub="Hosting, VPS, RDP, servers and licenses, live from our billing system. Pay in Taka and we set it up automatically." />
           <div className="mt-12">
             <PlanTabs groups={groups} currencies={catalog.currencies} />
           </div>

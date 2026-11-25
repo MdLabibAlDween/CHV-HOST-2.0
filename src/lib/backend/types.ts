@@ -127,6 +127,29 @@ export interface Ticket {
   department: string;
 }
 
+export interface TicketMessage {
+  name: string;
+  date: string;
+  message: string;
+  /** true when written by CHV Host staff */
+  staff: boolean;
+}
+
+export interface TicketThread extends Ticket {
+  messages: TicketMessage[];
+}
+
+/** details a customer may change themselves */
+export interface ProfileUpdate {
+  firstname: string;
+  lastname: string;
+  phonenumber: string;
+  address1: string;
+  city: string;
+  state: string;
+  postcode: string;
+}
+
 export interface Department {
   id: number;
   name: string;
@@ -151,6 +174,12 @@ export interface Backend {
   tickets(clientId: number): Promise<Ticket[]>;
   departments(): Promise<Department[]>;
   openTicket(clientId: number, deptId: number, subject: string, message: string): Promise<{ tid: string }>;
+  /** returns null when the ticket does not belong to this client */
+  ticket(clientId: number, ticketId: number): Promise<TicketThread | null>;
+  replyTicket(clientId: number, ticketId: number, message: string): Promise<void>;
+  updateProfile(clientId: number, input: ProfileUpdate): Promise<void>;
+  /** starts the billing system's password reset email; silent when the email is unknown */
+  resetPassword(email: string): Promise<void>;
   tldPrice(tld: string, currencyCode: string): Promise<number | null>;
 }
 

@@ -162,3 +162,70 @@ export async function openTicketAction(_prev: FormState, form: FormData): Promis
     return { error: friendly(e) };
   }
 }
+
+export async function replyTicketAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const customer = await requireCustomer("/account/tickets");
+  if (!allow(`reply:${customer.clientId}`, 30, 60 * 60_000)) return { error: "Too many replies. Please wait a little." };
+  const ticketId = Number(field(form, "ticket"));
+  const message = field(form, "message");
+  if (!Number.isInteger(ticketId) || ticketId <= 0) return { error: "Ticket not found." };
+  if (message.length < 2) return { error: "Write a reply first." };
+  try {
+    await backend().replyTicket(customer.clientId, ticketId, message.slice(0, 10000));
+  } catch (e) {
+    return { error: friendly(e) };
+  }
+  revalidatePath(`/account/tickets/${ticketId}`);
+  return { ok: "Reply sent. We will answer here and by email." };
+}
+
+/* ---------- profile and password ---------- */
+
+const profileSchema = z.object({
+  firstname: z.string().min(1, "Enter your first name").max(50),
+  lastname: z.string().min(1, "Enter your last name").max(50),
+  phonenumber: z.string().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a valid phone number"),
+  address1: z.string().min(3, "Enter your address").max(150),
+  city: z.string().min(2, "Enter your city").max(60),
+  state: z.string().min(2, "Choose your division").max(60),
+  postcode: z.string().min(3, "Enter your postcode").max(12),
+});
+
+export async function updateProfileAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const customer = await requireCustomer("/account/profile");
+  if (!allow(`profile:${customer.clientId}`, 10, 60 * 60_000)) return { error: "Too many changes. Please wait a little." };
+  const parsed = profileSchema.safeParse(Object.fromEntries(Object.keys(profileSchema.shape).map((k) => [k, field(form, k)])));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please check the form." };
+  try {
+    await backend().updateProfile(customer.clientId, parsed.data);
+  } catch (e) {
+    return { error: friendly(e) };
+  }
+  revalidatePath("/account/profile");
+  return { ok: "Your details are saved." };
+}
+
+/** Sends the password reset email for the logged-in customer. */
+export async function sendResetForMeAction(_prev: FormState): Promise<FormState> {
+  const customer = await requireCustomer("/account/profile");
+  if (!allow(`reset:${customer.clientId}`, 3, 60 * 60_000)) return { error: "We already sent a few emails. Please check your inbox and spam folder." };
+  try {
+    await backend().resetPassword(customer.email);
+  } catch (e) {
+    return { error: friendly(e) };
+  }
+  return { ok: `We emailed a password reset link to ${customer.email}.` };
+}
+
+export async function forgotPasswordAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!allow(`forgot:${await ip()}`, 5, 60 * 60_000)) return { error: "Too many requests. Please wait an hour or contact support." };
+  const email = field(form, "email").toLowerCase();
+  if (!z.string().email().max(150).safeParse(email).success) return { error: "Enter the email you signed up with." };
+  try {
+    await backend().resetPassword(email);
+  } catch (e) {
+    return { error: friendly(e) };
+  }
+  // same answer whether or not the account exists
+  return { ok: "If an account uses this email, a password reset link is on its way. Check your spam folder too." };
+}

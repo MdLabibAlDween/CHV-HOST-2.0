@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { backend } from "@/lib/backend";
 import { requireCustomer } from "@/lib/session";
 import { fmtDate, PageTitle, StatusBadge } from "@/components/PortalUi";
@@ -22,12 +23,14 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           ) : (
             <ul className="space-y-2">
               {tickets.map((t) => (
-                <li key={t.id} className="rounded-xl border border-line bg-surface px-4 py-3">
+                <li key={t.id}>
+                  <Link href={"/account/tickets/" + t.id} className="block rounded-xl border border-line bg-surface px-4 py-3 transition hover:border-primary/50">
                   <div className="flex items-start justify-between gap-3">
                     <p className="font-semibold text-heading">{t.subject}</p>
                     <StatusBadge status={t.status} />
                   </div>
                   <p className="mt-1 text-xs text-ink-dim">#{t.tid} · {t.department} · last update {fmtDate(t.lastReply)}</p>
+                  </Link>
                 </li>
               ))}
             </ul>

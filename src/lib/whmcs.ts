@@ -60,9 +60,62 @@ export async function whmcs<T = Record<string, unknown>>(
   } catch (e) {
     throw new WhmcsError(`Could not reach WHMCS: ${(e as Error).message}`, action);
   }
-  if (!res.ok) throw new WhmcsError(`WHMCS returned HTTP ${res.status}`, action);
-
-  const data = (await res.json()) as T & { result: string; message?: string };
+  // WHMCS sends errors (e.g. 403 "Invalid Permissions") as JSON too, so read the message first
+  let data: T & { result: string; message?: string };
+  try {
+    data = (await res.json()) as T & { result: string; message?: string };
+  } catch {
+    throw new WhmcsError(`WHMCS returned HTTP ${res.status}`, action);
+  }
+  if (!res.ok) throw new WhmcsError(data.message ?? `WHMCS returned HTTP ${res.status}`, action);
   if (data.result !== "success") throw new WhmcsError(data.message ?? "WHMCS API error", action);
   return data;
+}
+
+/** WHMCS answers this when the API role does not tick the action. */
+export const isPermissionError = (e: unknown) => e instanceof WhmcsError && /invalid permissions|not allowed/i.test(e.message);
+
+/**
+ * Every API action the website uses, with parameters that cannot change data
+ * (unknown ids / empty input). Used by the admin dashboard to list actions the
+ * WHMCS API role still has to allow.
+ */
+const PROBES: [string, Record<string, Param>][] = [
+  ["GetProducts", { pid: 0 }],
+  ["GetCurrencies", {}],
+  ["GetTLDPricing", { currencyid: 1 }],
+  ["GetPaymentMethods", {}],
+  ["ValidateLogin", { email: "probe@invalid.invalid", password2: "x" }],
+  ["GetClients", { search: "probe@invalid.invalid", limitnum: 1 }],
+  ["GetClientsDetails", { clientid: 0 }],
+  ["UpdateClient", { clientid: 0 }],
+  ["ResetPassword", { email: "probe@invalid.invalid" }],
+  ["AddOrder", { clientid: 0 }],
+  ["GetInvoices", { userid: 0, limitnum: 1 }],
+  ["GetInvoice", { invoiceid: 0 }],
+  ["AddInvoicePayment", { invoiceid: 0 }],
+  ["GetClientsProducts", { clientid: 0, limitnum: 1 }],
+  ["GetClientsDomains", { clientid: 0, limitnum: 1 }],
+  ["GetTickets", { clientid: 0, limitnum: 1 }],
+  ["GetTicket", { ticketid: 0 }],
+  ["OpenTicket", { clientid: 0 }],
+  ["AddTicketReply", { ticketid: 0 }],
+  ["GetSupportDepartments", {}],
+  ["DomainWhois", { domain: "" }],
+];
+
+/** Returns the API actions the role does not allow yet (AddClient is not probed: it is used at sign-up). */
+export async function missingWhmcsPermissions(): Promise<string[]> {
+  if (!whmcsConfigured()) return [];
+  const results = await Promise.all(
+    PROBES.map(async ([action, params]) => {
+      try {
+        await whmcs(action, params);
+        return null;
+      } catch (e) {
+        return isPermissionError(e) ? action : null;
+      }
+    }),
+  );
+  return results.filter((a): a is string => Boolean(a));
 }

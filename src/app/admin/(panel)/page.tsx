@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getRawCatalog } from "@/lib/catalog";
 import { getLeads } from "@/lib/content";
-import { WHMCS_URL, whmcsConfigured } from "@/lib/whmcs";
+import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs";
 import { zinipayConfigured } from "@/lib/zinipay";
 import { listPayments } from "@/lib/payments";
 import { virtualizorConfigured, virtualizorPanelUrl } from "@/lib/virtualizor";
@@ -13,7 +13,7 @@ import { Card, Notice, PageHead, Status } from "../ui";
 const dhaka = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" });
 
 export default async function Dashboard() {
-  const [catalog, leads, payments] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200)]);
+  const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;
   const newLeads = leads.filter((l) => Date.parse(l.at) > week).length;
@@ -53,6 +53,15 @@ export default async function Dashboard() {
           </div>
           {live ? <p className="mt-3 text-xs text-ink-dim">Last sync {dhaka(catalog.fetchedAt)} (Dhaka). Prices refresh every 15 minutes.</p> : null}
           {catalog.error ? <div className="mt-4"><Notice tone="bad">Last sync failed: {catalog.error}</Notice></div> : null}
+          {missing.length ? (
+            <div className="mt-4">
+              <Notice tone="bad">
+                The WHMCS API role does not allow: <span className="font-mono">{missing.join(", ")}</span>. In WHMCS open System Settings, API Roles, edit the role used by this site and tick these actions. Until then the matching customer features show a friendly &quot;being set up&quot; message.
+              </Notice>
+            </div>
+          ) : whmcsConfigured() ? (
+            <p className="mt-3 text-xs text-good">All API actions the site needs are allowed.</p>
+          ) : null}
           {!whmcsConfigured() ? (
             <div className="mt-4">
               <Notice tone="warn">

@@ -1,5 +1,5 @@
 import "server-only";
-import { whmcs, WhmcsError } from "../whmcs";
+import { isPermissionError, whmcs, WhmcsError } from "../whmcs";
 import { getRawCatalog } from "../catalog";
 import {
   BackendError,
@@ -304,6 +304,63 @@ export const whmcsBackend: Backend = {
   async openTicket(clientId, deptId, subject, message) {
     const r = await whmcs<{ tid: string }>("OpenTicket", { clientid: clientId, deptid: deptId, subject, message, markdown: true });
     return { tid: s(r.tid) };
+  },
+
+  async ticket(clientId, ticketId) {
+    let r: Record<string, unknown>;
+    try {
+      r = await whmcs("GetTicket", { ticketid: ticketId, repliessort: "ASC" });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Reading tickets on the website is being set up. Our replies still reach you by email.", (e as Error).message);
+      return null;
+    }
+    if (num(r.userid) !== clientId) return null;
+    const replies = list<Record<string, unknown>>(r.replies, "reply");
+    return {
+      id: ticketId,
+      tid: s(r.tid),
+      subject: s(r.subject),
+      status: s(r.status),
+      lastReply: s(r.lastreply),
+      department: s(r.deptname),
+      messages: replies.map((m) => ({
+        name: s(m.admin) || s(m.requestor_name) || s(m.name) || "You",
+        date: s(m.date),
+        message: s(m.message),
+        staff: Boolean(s(m.admin)),
+      })),
+    };
+  },
+
+  async replyTicket(clientId, ticketId, message) {
+    const t = await this.ticket(clientId, ticketId);
+    if (!t) throw new BackendError("Ticket not found.");
+    if (t.status === "Closed") throw new BackendError("This ticket is closed. Please open a new one.");
+    try {
+      await whmcs("AddTicketReply", { ticketid: ticketId, clientid: clientId, message, markdown: true });
+    } catch (e) {
+      throw new BackendError("We could not send your reply. Please reply to our email instead, or try again later.", (e as Error).message);
+    }
+  },
+
+  async updateProfile(clientId, input) {
+    try {
+      await whmcs("UpdateClient", { clientid: clientId, ...input });
+    } catch (e) {
+      throw new BackendError("We could not save your details. Please check them and try again.", (e as Error).message);
+    }
+  },
+
+  async resetPassword(email) {
+    try {
+      await whmcs("ResetPassword", { email });
+    } catch (e) {
+      if (isPermissionError(e) || !(e instanceof WhmcsError)) {
+        throw new BackendError("Password reset is not available right now. Please contact support and we will help you.", (e as Error).message);
+      }
+      // unknown email: say nothing, so the form cannot be used to find out who has an account
+      console.warn("ResetPassword:", e.message);
+    }
   },
 
   async tldPrice(tld, currencyCode) {
