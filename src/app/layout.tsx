@@ -20,12 +20,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // suppressHydrationWarning: browser extensions (e.g. ColorZilla adds cz-shortcut-listen)
     // modify <html>/<body> before React loads; this only silences attribute mismatches on these two tags.
-    <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`} data-theme="midnight" suppressHydrationWarning>
       <head>
-        {/* apply the saved colour theme before first paint, so there is no flash */}
+        {/* apply the saved colour theme before first paint, so there is no flash. Default: midnight (set on <html>). */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var d=document.documentElement,t=localStorage.getItem("chv-theme");if(t&&t!=="indigo")d.dataset.theme=t;if(localStorage.getItem("chv-fx")==="off")d.dataset.fx="off"}catch(e){}`,
+            __html: `try{var d=document.documentElement,t=localStorage.getItem("chv-theme");if(t==="indigo")delete d.dataset.theme;else if(t)d.dataset.theme=t;if(localStorage.getItem("chv-fx")==="off")d.dataset.fx="off"}catch(e){}`,
           }}
         />
         {/* Bengali face; next/font cannot self-host this family's files */}

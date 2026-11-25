@@ -29,13 +29,13 @@ function write(key: string, value: string) {
 /** Palette button in the header: pick a colour theme, toggle the custom cursor and motion effects. */
 export function ThemeSwitcher() {
   const [open, setOpen] = useState(false);
-  const [theme, setTheme] = useState("indigo");
+  const [theme, setTheme] = useState("midnight");
   const [cursor, setCursor] = useState(true);
   const [fx, setFx] = useState(true);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setTheme(read("chv-theme", "indigo"));
+    setTheme(read("chv-theme", "midnight"));
     setCursor(read("chv-cursor", "on") !== "off");
     setFx(read("chv-fx", "on") !== "off");
   }, []);
