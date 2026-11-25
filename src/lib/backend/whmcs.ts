@@ -1,5 +1,5 @@
 import "server-only";
-import { isPermissionError, whmcs, WhmcsError } from "../whmcs";
+import { isPermissionError, isUnknownOutcome, whmcs, WhmcsError } from "../whmcs";
 import { getRawCatalog } from "../catalog";
 import {
   BackendError,
@@ -178,10 +178,32 @@ export const whmcsBackend: Backend = {
       params[`regperiod[${i}]`] = d.years;
       if (d.eppcode) params[`eppcode[${i}]`] = d.eppcode;
     });
+    // newest invoice before ordering: if WHMCS answers too slowly we look for the invoice it created
+    const latestInvoice = async () => {
+      const r = await whmcs<{ invoices?: unknown }>("GetInvoices", { userid: input.clientId, limitnum: 1, orderby: "id", order: "desc" });
+      return num(list<Record<string, unknown>>(r.invoices, "invoice")[0]?.id);
+    };
+    const before = await latestInvoice();
     try {
-      const r = await whmcs<{ orderid: number; invoiceid?: number }>("AddOrder", params);
+      // WHMCS can take 15-30 s here (order emails, fraud checks); stay under nginx's 60 s limit
+      const r = await whmcs<{ orderid: number; invoiceid?: number }>("AddOrder", params, { timeoutMs: 45_000 });
       return { orderId: Number(r.orderid), invoiceId: r.invoiceid ? Number(r.invoiceid) : null };
     } catch (e) {
+      if (isUnknownOutcome(e)) {
+        // the order may still have gone through: never tell the customer to retry if it did
+        for (let i = 0; i < 6; i++) {
+          const latest = await latestInvoice().catch(() => 0);
+          if (latest > before) {
+            console.warn(`AddOrder timed out but invoice ${latest} was created for client ${input.clientId}`);
+            return { orderId: 0, invoiceId: latest };
+          }
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+        throw new BackendError(
+          "Your order is taking longer than usual. Please check Invoices in your account before ordering again, or contact support.",
+          (e as Error).message,
+        );
+      }
       const msg = (e as Error).message;
       if (/promo/i.test(msg)) throw new BackendError("That promo code is not valid for this order.", msg);
       throw new BackendError("We could not place your order. Please try again or contact support.", msg);

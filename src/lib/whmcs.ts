@@ -25,7 +25,12 @@ export interface WhmcsOptions {
   /** Seconds to let Next.js cache the response. Omit for live (no-store) calls. */
   revalidate?: number;
   tags?: string[];
+  /** Request timeout in ms (default 15 s). AddOrder can be slow while WHMCS sends emails. */
+  timeoutMs?: number;
 }
+
+/** True when the call may still have run in WHMCS (timeout or connection lost), so the outcome is unknown. */
+export const isUnknownOutcome = (e: unknown) => e instanceof WhmcsError && /^Could not reach WHMCS/.test(e.message);
 
 export async function whmcs<T = Record<string, unknown>>(
   action: string,
@@ -49,7 +54,7 @@ export async function whmcs<T = Record<string, unknown>>(
     method: "POST",
     body,
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
   };
   if (opts.revalidate !== undefined) init.next = { revalidate: opts.revalidate, tags: opts.tags };
   else init.cache = "no-store";

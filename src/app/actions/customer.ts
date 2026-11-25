@@ -15,7 +15,11 @@ const ip = async () => clientIp(await headers());
 const field = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 function friendly(e: unknown): string {
-  if (e instanceof BackendError) return e.userMessage;
+  if (e instanceof BackendError) {
+    // keep the technical reason (e.g. the WHMCS message) in the server log for support
+    if (e.message !== e.userMessage) console.error("[backend]", e.message);
+    return e.userMessage;
+  }
   console.error(e);
   return "Something went wrong on our side. Please try again in a minute.";
 }
@@ -114,6 +118,9 @@ export async function setPromoAction(form: FormData) {
 
 /* ---------- checkout ---------- */
 
+/** customers with an order in flight (single server process) */
+const placing = new Set<number>();
+
 export async function placeOrderAction(_prev: FormState, form: FormData): Promise<FormState> {
   const customer = await getCustomer();
   if (!customer) return { error: "Please log in or create an account first." };
@@ -128,6 +135,9 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
   const paymentMethod = field(form, "payment");
   if (!methods.some((m) => m.module === paymentMethod)) return { error: "Choose a payment method." };
 
+  // one order at a time per customer: a second click or tab must not create a duplicate order
+  if (placing.has(customer.clientId)) return { error: "Your order is already being placed. Please wait a moment, then check Invoices." };
+  placing.add(customer.clientId);
   let result;
   try {
     result = await b.addOrder({
@@ -140,6 +150,8 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
     });
   } catch (e) {
     return { error: friendly(e) };
+  } finally {
+    placing.delete(customer.clientId);
   }
   await clearCart();
   redirect(result.invoiceId ? `/account/invoices/${result.invoiceId}?new=1` : "/account?ordered=1");

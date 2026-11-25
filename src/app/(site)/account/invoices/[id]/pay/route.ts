@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { redirectTo } from "@/lib/redirect";
 import { backend } from "@/lib/backend";
 import { getCustomer } from "@/lib/session";
 import { zinipayConfigured } from "@/lib/zinipay";
@@ -14,21 +15,21 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
-  const back = (q: string) => NextResponse.redirect(new URL(`/account/invoices/${id}?${q}`, req.url), 303);
+  const back = (q: string) => redirectTo(`/account/invoices/${id}?${q}`);
   const customer = await getCustomer();
-  if (!customer) return NextResponse.redirect(new URL(`/login?next=/account/invoices/${id}`, req.url), 303);
-  if (!Number.isInteger(id)) return NextResponse.redirect(new URL("/account/invoices", req.url), 303);
+  if (!customer) return redirectTo(`/login?next=/account/invoices/${id}`);
+  if (!Number.isInteger(id)) return redirectTo("/account/invoices");
   if (!allow(`pay:${clientIp(req.headers)}`, 10, 60_000)) return back("error=busy");
 
   if (!zinipayConfigured()) {
-    if (backend().kind === "demo") return NextResponse.redirect(new URL(`/account/invoices/${id}/demo-pay`, req.url), 303);
+    if (backend().kind === "demo") return redirectTo(`/account/invoices/${id}/demo-pay`);
     return back("error=setup");
   }
 
   try {
     const r = await startPayment(customer.clientId, id, req.nextUrl.origin);
     if (r.ok) return NextResponse.redirect(r.url, 303);
-    if (r.reason === "not-found") return NextResponse.redirect(new URL("/account/invoices", req.url), 303);
+    if (r.reason === "not-found") return redirectTo("/account/invoices");
     if (r.reason === "not-unpaid") return back("");
     return back(`error=${r.reason}`);
   } catch (e) {
@@ -38,5 +39,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export function GET(req: NextRequest) {
-  return NextResponse.redirect(new URL(req.nextUrl.pathname.replace(/\/pay$/, ""), req.url), 303);
+  return redirectTo(req.nextUrl.pathname.replace(/\/pay$/, ""));
 }

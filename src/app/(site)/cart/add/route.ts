@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { redirectTo } from "@/lib/redirect";
 import { DOMAIN_RE, newId, readCart, writeCart } from "@/lib/cart";
 import { CYCLES, type Cycle } from "@/lib/types";
 
@@ -23,5 +24,5 @@ export async function GET(req: NextRequest) {
     }
   }
   await writeCart(cart);
-  return NextResponse.redirect(new URL("/cart", req.url), 303);
+  return redirectTo("/cart");
 }
