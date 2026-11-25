@@ -89,7 +89,7 @@ const PROBES: [string, Record<string, Param>][] = [
   ["GetClients", { search: "probe@invalid.invalid", limitnum: 1 }],
   ["GetClientsDetails", { clientid: 0 }],
   ["UpdateClient", { clientid: 0 }],
-  ["ResetPassword", { email: "probe@invalid.invalid" }],
+  ["ResetPassword", { id: 0 }],
   ["AddOrder", { clientid: 0 }],
   ["GetInvoices", { userid: 0, limitnum: 1 }],
   ["GetInvoice", { invoiceid: 0 }],
@@ -105,8 +105,12 @@ const PROBES: [string, Record<string, Param>][] = [
 ];
 
 /** Returns the API actions the role does not allow yet (AddClient is not probed: it is used at sign-up). */
+let permCache: { at: number; missing: string[] } | null = null;
+
 export async function missingWhmcsPermissions(): Promise<string[]> {
   if (!whmcsConfigured()) return [];
+  // 21 API calls: reuse the answer for 10 minutes
+  if (permCache && Date.now() - permCache.at < 10 * 60_000) return permCache.missing;
   const results = await Promise.all(
     PROBES.map(async ([action, params]) => {
       try {
@@ -117,5 +121,7 @@ export async function missingWhmcsPermissions(): Promise<string[]> {
       }
     }),
   );
-  return results.filter((a): a is string => Boolean(a));
+  const missing = results.filter((a): a is string => Boolean(a));
+  permCache = { at: Date.now(), missing };
+  return missing;
 }

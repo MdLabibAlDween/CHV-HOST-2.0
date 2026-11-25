@@ -1,7 +1,10 @@
 import { getLeads } from "@/lib/content";
+import { requireAdmin } from "@/lib/admin-auth";
 import { PageHead } from "../../ui";
 
 export default async function LeadsAdmin() {
+  // the layout's check runs in parallel with this page, so check here before loading any data
+  await requireAdmin();
   const leads = await getLeads();
   return (
     <div className="max-w-5xl space-y-8">

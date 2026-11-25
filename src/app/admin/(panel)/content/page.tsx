@@ -1,4 +1,5 @@
 import { FAQ_CATEGORIES, getContent } from "@/lib/content";
+import { requireAdmin } from "@/lib/admin-auth";
 import { saveContentAction } from "../../actions";
 import { Card, Field, Notice, PageHead, SaveBar, field } from "../../ui";
 
@@ -16,6 +17,8 @@ const SECTIONS = [
 ] as const;
 
 export default async function ContentEditor({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+  // the layout's check runs in parallel with this page, so check here before loading any data
+  await requireAdmin();
   const [c, { saved }] = await Promise.all([getContent(), searchParams]);
   const h = c.hero.slides[0];
   return (

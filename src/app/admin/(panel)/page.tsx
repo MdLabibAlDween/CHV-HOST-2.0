@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdmin } from "@/lib/admin-auth";
 import { getRawCatalog } from "@/lib/catalog";
 import { getLeads } from "@/lib/content";
 import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs";
@@ -13,6 +14,8 @@ import { Card, Notice, PageHead, Status } from "../ui";
 const dhaka = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" });
 
 export default async function Dashboard() {
+  // the layout's check runs in parallel with this page, so check here before loading any data
+  await requireAdmin();
   const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;

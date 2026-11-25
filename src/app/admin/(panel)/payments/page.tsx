@@ -1,4 +1,5 @@
 import { listPayments } from "@/lib/payments";
+import { requireAdmin } from "@/lib/admin-auth";
 import { zinipayConfigured } from "@/lib/zinipay";
 import { Notice, PageHead } from "../../ui";
 
@@ -11,6 +12,8 @@ const BADGE: Record<string, string> = {
 };
 
 export default async function PaymentsAdmin() {
+  // the layout's check runs in parallel with this page, so check here before loading any data
+  await requireAdmin();
   const payments = await listPayments(300);
   return (
     <div className="max-w-6xl space-y-8">
