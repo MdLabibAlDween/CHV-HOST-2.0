@@ -42,9 +42,28 @@ Work done against the live WHMCS at billing.chvhost.com and the local site in `w
 
 Test data left in WHMCS: clients 511/512, orders 140+, invoices 255/256, tickets 1-3 (all labelled E2E).
 
+## Deployment
+
+- GitHub (private): `https://github.com/MdLabibAlDween/CHV-HOST-2.0`
+- Live site: `https://chvhost.com` (nginx -> Next.js on 127.0.0.1:3000)
+- App root: `/var/www/chvhost`, current release symlink: `/var/www/chvhost/current`
+- Deploy script: `/root/deploy.sh`; cron runs it every 2 minutes (`/etc/cron.d/chvhost-deploy`).
+  A push to `main` is built and switched automatically; failed builds roll back.
+- Environment: `/etc/chvhost/web.env` (600), symlinked as `.env.local` in each release.
+  It is never committed and the deploy script never overwrites it.
+- Persistent data: `/var/www/chvhost/shared/data` (content.json, leads, payment ledger).
+- Old site kept for rollback at `/root/CHV-HOST-WEBSITE`.
+- Admin: `https://chvhost.com/admin` with `ADMIN_EMAIL=admin@chvhost.com`; the password is
+  the `ADMIN_PASSWORD` value in `web/.env.local`.
+
 ## Blockers / not done
 
-- **Virtualizor**: `VIRTUALIZOR_URL`, `VIRTUALIZOR_API_KEY` are set but `VIRTUALIZOR_API_PASS` is empty (owner will supply). Panel `160.25.7.150:4085` is not reachable from the dev machine. One active VPS service (service 15, client 12) has no `vpsid`.
-- **ZiniPay**: the API key from WHMCS returns `401 Service is not active`; the merchant service must be activated in the ZiniPay dashboard. No real payment could be tested. Webhook URL to configure there: `https://chvhost.com/api/payment/webhook`.
-- **Deployment**: owner chose to stay local for now. chvhost.com still serves the old site; nothing above is public yet.
-- **WHMCS root password/2FA**: owner will handle it.
+- **Virtualizor**: `VIRTUALIZOR_URL`, `VIRTUALIZOR_API_KEY` are set but `VIRTUALIZOR_API_PASS`
+  is empty (owner will supply). Panel `160.25.7.150:4085` is not reachable from the dev
+  machine. One active VPS service (service 15, client 12) has no `vpsid`.
+- **ZiniPay**: the API key from WHMCS returns `401 Service is not active`; the merchant
+  service must be activated in the ZiniPay dashboard. No real payment could be tested.
+  Webhook URL to configure there: `https://chvhost.com/api/payment/webhook`.
+- **WHMCS root password/2FA**: owner will handle it; the password was shared in chat.
+- **VPS root password**: shared in chat; change it and use the SSH key instead.
+
