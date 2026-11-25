@@ -4,7 +4,6 @@ import { ContactForm } from "@/components/ContactForm";
 import { PlanTabs, type PlanGroup } from "@/components/PlanTabs";
 import { Faq, SectionTitle, ServicesGrid, StatsBand, WhyGrid } from "@/components/HomeSections";
 import { MigrationSection, NetworkShowcase, ReviewsSection, SupportSection } from "@/components/HomeExtras";
-import { PlanFinder, type FinderGroup } from "@/components/PlanFinder";
 import { CtaBand } from "@/components/CtaBand";
 import { Reveal } from "@/components/fx";
 import { getContent } from "@/lib/content";
@@ -47,16 +46,8 @@ export default async function Home() {
       products: catalog.products.filter((p) => (content.groupMap[s.slug] ?? []).includes(p.gid)),
     }))
     .filter((g) => g.products.length);
-  const bdt = catalog.currencies.find((c) => c.code === "BDT") ?? catalog.currencies[0];
   const productsFor = (slug: string) => catalog.products.filter((p) => (content.groupMap[slug] ?? []).includes(p.gid));
   const available = SERVICES.filter((s) => productsFor(s.slug).length).map((s) => s.slug);
-  const finderGroups: FinderGroup[] = SERVICES.filter((s) => s.menu === "Hosting" || s.slug === "bdix-vps" || s.slug === "managed-vps").map((s) => ({
-    slug: s.slug,
-    title: s.title,
-    plans: productsFor(s.slug)
-      .map((p) => ({ pid: p.pid, name: p.name, monthly: bdt ? p.pricing[bdt.code]?.monthly?.amount ?? 0 : 0 }))
-      .filter((p) => p.monthly > 0),
-  }));
   const startAt = startingPrice(catalog, allHostingGids);
   const faqHome = content.faq.filter((f) => f.home).slice(0, 6);
 
@@ -68,7 +59,7 @@ export default async function Home() {
         <div className="glow-brand pointer-events-none absolute -top-40 left-1/4 h-96 w-96 max-w-[75vw]" aria-hidden />
         <div className="pointer-events-none absolute right-10 -bottom-32 h-80 w-80 max-w-[70vw] rounded-full bg-secondary opacity-15 blur-[90px]" aria-hidden />
 
-        <div className="relative mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-center gap-14 lg:grid-cols-2 px-4 pt-14 pb-20 sm:px-6 lg:grid-cols-2 lg:px-8 lg:pt-20 lg:pb-28">
+        <div className="relative mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-center gap-14 px-4 pt-14 pb-20 sm:px-6 lg:grid-cols-2 lg:px-8 lg:pt-20 lg:pb-28">
           <div>
             <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold text-ink-dim">
               <span className="relative flex h-2 w-2">
@@ -149,12 +140,6 @@ export default async function Home() {
           <SectionTitle eyebrow="Plans" title="Plans built for every budget" sub="All plans include cPanel, LiteSpeed, free SSL, daily backups and 24/7 support." />
           <div className="mt-12">
             <PlanTabs groups={groups} currencies={catalog.currencies} />
-          </div>
-          <div id="plan-finder" className="mt-20 scroll-mt-28">
-            <SectionTitle eyebrow="Plan finder" title="Find your perfect plan" sub="Answer five quick questions and we will suggest a plan, with the reasons behind it." />
-            <div className="mt-10">
-              <PlanFinder groups={finderGroups} prefix={bdt?.prefix ?? "৳"} />
-            </div>
           </div>
         </div>
       </section>
