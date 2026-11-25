@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CHV Host 2.0 website
 
-## Getting Started
+Next.js 15 storefront for chvhost.com with WHMCS (billing.chvhost.com) as the backend and an admin panel at `/admin`.
 
-First, run the development server:
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Connect WHMCS
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. WHMCS Admin → System Settings → API Credentials: create an API role and credential.
+2. Add the website server's IP to the API IP allow list (General Settings → Security).
+3. Put the identifier and secret in `WHMCS_IDENTIFIER` and `WHMCS_SECRET`.
+4. In `/admin/products`, map each page (Web Hosting, BDIX Hosting, …) to its WHMCS product group IDs.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Without credentials the site shows sample prices copied from the old pricing page, and the admin dashboard says so.
 
-## Learn More
+## What is built so far
 
-To learn more about Next.js, take a look at the following resources:
+- 3D "living logo" hero (React Three Fiber) with a vector fallback for low-end devices and reduced motion
+- Home, 11 service pages, pricing, domains, contact, 404
+- Live catalog from WHMCS `GetProducts` / `GetCurrencies`, cached 15 minutes, "Sync now" in admin
+- Domain search via WHMCS `DomainWhois`, real ping test, contact form saving leads
+- Admin panel: login, dashboard and sync, site content editor, product badges/taglines/hide, page-to-group mapping, leads
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Next (per the PRD)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Native sign-up and login, cart, checkout with bKash/Nagad/ZiniPay, and the `/account` client portal. Until then, Order buttons and Client Area go to the WHMCS cart and client area.

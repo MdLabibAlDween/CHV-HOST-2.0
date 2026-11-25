@@ -1,0 +1,162 @@
+/** What the website needs from the billing backend (WHMCS, or the local demo store). */
+
+export interface RegisterInput {
+  firstname: string;
+  lastname: string;
+  email: string;
+  phonenumber: string;
+  address1: string;
+  city: string;
+  state: string;
+  postcode: string;
+  country: string;
+  password: string;
+}
+
+export interface LoginResult {
+  clientId: number;
+  email: string;
+  name: string;
+}
+
+export interface ClientDetails {
+  id: number;
+  firstname: string;
+  lastname: string;
+  email: string;
+  phonenumber: string;
+  address1: string;
+  city: string;
+  state: string;
+  postcode: string;
+  country: string;
+  credit: number;
+  currencyCode: string;
+}
+
+export interface OrderLine {
+  pid: number;
+  cycle: string;
+  /** domain to attach to a hosting product (optional) */
+  domain?: string;
+}
+
+export interface DomainLine {
+  domain: string;
+  type: "register" | "transfer";
+  years: number;
+  eppcode?: string;
+}
+
+export interface OrderInput {
+  clientId: number;
+  products: OrderLine[];
+  domains: DomainLine[];
+  paymentMethod: string;
+  promoCode?: string;
+  currencyCode: string;
+}
+
+export interface OrderResult {
+  orderId: number;
+  invoiceId: number | null;
+}
+
+export interface PaymentMethod {
+  module: string;
+  name: string;
+}
+
+export interface InvoiceSummary {
+  id: number;
+  date: string;
+  dueDate: string;
+  total: number;
+  status: string;
+  currencyPrefix: string;
+}
+
+export interface Invoice extends InvoiceSummary {
+  subtotal: number;
+  tax: number;
+  credit: number;
+  balance: number;
+  paymentMethod: string;
+  items: { description: string; amount: number }[];
+}
+
+export interface PayableInvoice {
+  id: number;
+  clientId: number;
+  status: string;
+  balance: number;
+  currencyCode: string;
+  name: string;
+  email: string;
+}
+
+export interface Service {
+  id: number;
+  name: string;
+  group: string;
+  domain: string;
+  status: string;
+  nextDueDate: string;
+  amount: number;
+  cycle: string;
+  username?: string;
+  ip?: string;
+  /** Virtualizor VPS id, from the service's "vpsid" custom field (set by the WHMCS Virtualizor module) */
+  vpsid?: number;
+}
+
+export interface Domain {
+  id: number;
+  domain: string;
+  status: string;
+  expiryDate: string;
+  nextDueDate: string;
+}
+
+export interface Ticket {
+  id: number;
+  tid: string;
+  subject: string;
+  status: string;
+  lastReply: string;
+  department: string;
+}
+
+export interface Department {
+  id: number;
+  name: string;
+}
+
+export interface Backend {
+  kind: "whmcs" | "demo";
+  register(input: RegisterInput): Promise<LoginResult>;
+  login(email: string, password: string): Promise<LoginResult | null>;
+  getClient(clientId: number): Promise<ClientDetails>;
+  paymentMethods(): Promise<PaymentMethod[]>;
+  addOrder(input: OrderInput): Promise<OrderResult>;
+  invoices(clientId: number): Promise<InvoiceSummary[]>;
+  /** returns null when the invoice does not belong to this client */
+  invoice(clientId: number, invoiceId: number): Promise<Invoice | null>;
+  /** invoice facts needed to take a payment (no owner check: callers compare clientId) */
+  invoiceForPayment(invoiceId: number): Promise<PayableInvoice | null>;
+  /** records a verified gateway payment against the invoice (WHMCS AddInvoicePayment) */
+  addPayment(invoiceId: number, transactionId: string, amount: number, gateway: string): Promise<void>;
+  services(clientId: number): Promise<Service[]>;
+  domains(clientId: number): Promise<Domain[]>;
+  tickets(clientId: number): Promise<Ticket[]>;
+  departments(): Promise<Department[]>;
+  openTicket(clientId: number, deptId: number, subject: string, message: string): Promise<{ tid: string }>;
+  tldPrice(tld: string, currencyCode: string): Promise<number | null>;
+}
+
+export class BackendError extends Error {
+  /** message safe to show to the customer */
+  constructor(public userMessage: string, detail?: string) {
+    super(detail ?? userMessage);
+  }
+}

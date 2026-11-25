@@ -1,0 +1,133 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { z } from "zod";
+import { getCatalog } from "./catalog";
+import { backend } from "./backend";
+import { CYCLES, CYCLE_LABEL, type Currency, type Cycle } from "./types";
+
+/**
+ * The cart lives in a cookie but only holds ids; every price is recalculated
+ * on the server from the WHMCS catalog, so nothing in the cookie can change a price.
+ */
+
+const COOKIE = "chv_cart";
+export const CART_COUNT_COOKIE = "chv_cart_n";
+
+const productItem = z.object({
+  id: z.string().max(12),
+  kind: z.literal("product"),
+  pid: z.number().int().positive(),
+  cycle: z.enum(CYCLES),
+  domain: z.string().max(253).optional(),
+});
+const domainItem = z.object({
+  id: z.string().max(12),
+  kind: z.literal("domain"),
+  domain: z.string().max(253),
+  type: z.enum(["register", "transfer"]),
+  years: z.number().int().min(1).max(10),
+});
+const cartSchema = z.object({
+  currency: z.string().max(5),
+  promo: z.string().max(40).optional(),
+  items: z.array(z.discriminatedUnion("kind", [productItem, domainItem])).max(20),
+});
+
+export type Cart = z.infer<typeof cartSchema>;
+export type CartItem = Cart["items"][number];
+
+export const DOMAIN_RE = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+export async function readCart(): Promise<Cart> {
+  const raw = (await cookies()).get(COOKIE)?.value;
+  if (raw) {
+    try {
+      const parsed = cartSchema.safeParse(JSON.parse(Buffer.from(raw, "base64url").toString()));
+      if (parsed.success) return parsed.data;
+    } catch {
+      /* fall through to empty cart */
+    }
+  }
+  return { currency: "BDT", items: [] };
+}
+
+export async function writeCart(cart: Cart) {
+  const jar = await cookies();
+  const opts = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 14 };
+  jar.set(COOKIE, Buffer.from(JSON.stringify(cart)).toString("base64url"), opts);
+  jar.set(CART_COUNT_COOKIE, String(cart.items.length), { ...opts, httpOnly: false });
+}
+
+export async function clearCart() {
+  const jar = await cookies();
+  jar.delete(COOKIE);
+  jar.delete(CART_COUNT_COOKIE);
+}
+
+export const newId = () => Math.random().toString(36).slice(2, 10);
+
+export interface PricedLine {
+  item: CartItem;
+  title: string;
+  detail: string;
+  price: number | null;
+  setup: number;
+  /** true when this hosting plan should get a domain */
+  wantsDomain: boolean;
+  error?: string;
+}
+
+export interface PricedCart {
+  cart: Cart;
+  currency: Currency;
+  lines: PricedLine[];
+  subtotal: number;
+  hasUnpriced: boolean;
+  valid: boolean;
+}
+
+export async function priceCart(cart: Cart): Promise<PricedCart> {
+  const catalog = await getCatalog();
+  const currency =
+    catalog.currencies.find((c) => c.code === cart.currency) ?? catalog.currencies.find((c) => c.code === "BDT") ?? catalog.currencies[0];
+  const lines: PricedLine[] = [];
+  for (const item of cart.items) {
+    if (item.kind === "product") {
+      const p = catalog.products.find((x) => x.pid === item.pid);
+      const price = p?.pricing[currency.code]?.[item.cycle as Cycle];
+      lines.push({
+        item,
+        title: p?.name ?? `Product #${item.pid}`,
+        detail: `${CYCLE_LABEL[item.cycle as Cycle]} billing${item.domain ? ` · ${item.domain}` : ""}`,
+        price: price ? price.amount : null,
+        setup: price?.setup ?? 0,
+        wantsDomain: true,
+        error: !p ? "This plan is no longer available." : !price ? "Not available for this billing cycle." : undefined,
+      });
+    } else {
+      const tld = item.domain.slice(item.domain.indexOf("."));
+      const price = await backend().tldPrice(tld, currency.code);
+      lines.push({
+        item,
+        title: item.domain,
+        detail: `Domain ${item.type === "transfer" ? "transfer" : "registration"} · ${item.years} year${item.years > 1 ? "s" : ""}`,
+        price: price === null ? null : price * item.years,
+        setup: 0,
+        wantsDomain: false,
+      });
+    }
+  }
+  const subtotal = lines.reduce((a, l) => a + (l.price ?? 0) + l.setup, 0);
+  return {
+    cart,
+    currency,
+    lines,
+    subtotal,
+    hasUnpriced: lines.some((l) => l.item.kind === "domain" && l.price === null),
+    valid: lines.length > 0 && lines.every((l) => !l.error),
+  };
+}
+
+export function money(amount: number, c: Currency) {
+  return `${c.prefix}${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}${c.suffix && c.suffix.trim() !== c.code ? c.suffix : ""}`;
+}

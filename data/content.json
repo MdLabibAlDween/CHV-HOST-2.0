@@ -1,0 +1,134 @@
+{
+  "hero": {
+    "slides": [
+      {
+        "id": "web",
+        "tab": "Web Hosting",
+        "eyebrow": "Cheap Hosting And VPS · 24/7 support",
+        "title": "Build faster.|Host smarter.",
+        "text": "Reliable, fast hosting and VPS in Bangladesh, powered by NVMe storage, LiteSpeed servers and friendly local support, at prices that make sense.",
+        "bullets": [
+          "Free SSL",
+          "Daily backups",
+          "7-day money-back"
+        ],
+        "cta": "View plans",
+        "href": "/pricing",
+        "page": "web-hosting",
+        "visual": "server",
+        "image": ""
+      },
+      {
+        "id": "bdix",
+        "tab": "BDIX Hosting",
+        "eyebrow": "Local network · Global uplink",
+        "title": "Local speed for visitors in Bangladesh",
+        "text": "BDIX routes keep traffic inside the country for lower latency, with an international uplink for everyone else.",
+        "bullets": [
+          "BDIX + international uplink",
+          "NVMe storage with LiteSpeed",
+          "Priority restore on Business"
+        ],
+        "cta": "View BDIX plans",
+        "href": "/bdix-hosting",
+        "page": "bdix-hosting",
+        "visual": "network",
+        "image": ""
+      },
+      {
+        "id": "vps",
+        "tab": "VPS & RDP",
+        "eyebrow": "Root access · Linux or Windows",
+        "title": "Your own server, with full control",
+        "text": "BDIX VPS, managed VPS and Windows RDP with root or admin access and genuine licenses.",
+        "bullets": [
+          "Full root or admin access",
+          "Linux or genuine Windows Server",
+          "DDoS protection included"
+        ],
+        "cta": "Explore VPS",
+        "href": "/bdix-vps",
+        "page": "bdix-vps",
+        "visual": "vps",
+        "image": ""
+      },
+      {
+        "id": "reseller",
+        "tab": "Reseller",
+        "eyebrow": "WHM · White-label",
+        "title": "Start your own hosting brand",
+        "text": "Create cPanel accounts for your clients under your own brand and nameservers, backed by our servers and support.",
+        "bullets": [
+          "Full WHM control",
+          "White-label branding",
+          "Custom nameservers"
+        ],
+        "cta": "View reseller plans",
+        "href": "/reseller-hosting",
+        "page": "reseller-hosting",
+        "visual": "reseller",
+        "image": ""
+      }
+    ]
+  },
+  "announcement": {
+    "enabled": false,
+    "text": "",
+    "href": ""
+  },
+  "contact": {
+    "phone": "01650129500",
+    "email": "support@chvhost.com",
+    "whatsapp": "",
+    "address": "Faridpur, Dhaka, Bangladesh"
+  },
+  "social": {
+    "facebook": "",
+    "x": "",
+    "linkedin": "",
+    "youtube": ""
+  },
+  "stats": {
+    "customers": "500+",
+    "websites": "1,000+",
+    "uptime": "99.9%"
+  },
+  "groupMap": {
+    "web-hosting": [],
+    "bdix-hosting": [
+      1
+    ],
+    "turbo-hosting": [],
+    "wordpress-hosting": [
+      5
+    ],
+    "reseller-hosting": [
+      2
+    ],
+    "bdix-vps": [
+      4
+    ],
+    "managed-vps": [
+      6
+    ],
+    "windows-rdp": [
+      9
+    ],
+    "dedicated-server": [
+      8
+    ],
+    "license": [
+      10
+    ],
+    "ivac": [
+      7
+    ]
+  },
+  "products": {},
+  "whmcsRedirect": true,
+  "legal": {
+    "terms": "",
+    "privacy": "",
+    "refund": "# Money-back guarantee\r\n\r\nShared and reseller hosting come with a 7-day money-back guarantee.\r\n\r\n# VPS\r\n\r\nVPS orders can be refunded pro-rata within the first 3 days.\r\n\r\nTo request a refund, open a support ticket from your account."
+  }
+}

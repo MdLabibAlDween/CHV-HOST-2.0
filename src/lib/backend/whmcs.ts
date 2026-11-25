@@ -1,0 +1,323 @@
+import "server-only";
+import { whmcs, WhmcsError } from "../whmcs";
+import { getRawCatalog } from "../catalog";
+import {
+  BackendError,
+  type Backend,
+  type ClientDetails,
+  type Invoice,
+  type InvoiceSummary,
+  type LoginResult,
+} from "./types";
+
+/** WHMCS returns lists as { things: { thing: [...] } } and omits empty ones. */
+function list<T>(container: unknown, key: string): T[] {
+  const inner = (container as Record<string, unknown> | undefined)?.[key];
+  if (Array.isArray(inner)) return inner as T[];
+  return inner ? [inner as T] : [];
+}
+
+const num = (v: unknown) => Number(v) || 0;
+
+/** The WHMCS Virtualizor module keeps the VPS id in a product custom field named "vpsid". */
+function vpsIdOf(customfields: unknown): number | undefined {
+  const field = list<{ name?: string; value?: string }>(customfields, "customfield").find((f) => String(f.name ?? "").trim().toLowerCase() === "vpsid");
+  const id = Number(field?.value);
+  return Number.isInteger(id) && id > 0 ? id : undefined;
+}
+const s = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+
+/** WHMCS expects Y-m-d H:i:s in the billing system's timezone (Asia/Dhaka). */
+function whmcsNow(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
+}
+
+interface RawClient {
+  id?: number | string;
+  userid?: number | string;
+  firstname: string;
+  lastname: string;
+  email: string;
+  phonenumber?: string;
+  address1?: string;
+  city?: string;
+  state?: string;
+  postcode?: string;
+  country?: string;
+  credit?: string | number;
+  currency_code?: string;
+  currency_prefix?: string;
+}
+
+async function clientRaw(clientId: number): Promise<RawClient> {
+  const r = await whmcs<{ client?: RawClient } & RawClient>("GetClientsDetails", { clientid: clientId, stats: false });
+  return r.client ?? r;
+}
+
+async function currencyIdFor(code: string): Promise<number | undefined> {
+  const cat = await getRawCatalog();
+  return cat.currencies.find((c) => c.code === code)?.id;
+}
+
+/** GetInvoice does not return a prefix, so take it from the catalog by currency code. */
+async function currencyPrefixFor(code: string): Promise<string> {
+  const cat = await getRawCatalog();
+  return cat.currencies.find((c) => c.code === code)?.prefix ?? "";
+}
+
+export const whmcsBackend: Backend = {
+  kind: "whmcs",
+
+  async register(input) {
+    try {
+      // The storefront sells in BDT only. New clients must be created with the
+      // BDT currency, otherwise WHMCS prices their orders in the default
+      // currency and ZiniPay (BDT) cannot take the payment.
+      const bdtId = await currencyIdFor("BDT");
+      if (!bdtId) throw new BackendError("Account sign-up is temporarily unavailable. Please try again in a minute.");
+      const r = await whmcs<{ clientid: number }>("AddClient", {
+        firstname: input.firstname,
+        lastname: input.lastname,
+        email: input.email,
+        phonenumber: input.phonenumber,
+        address1: input.address1,
+        city: input.city,
+        state: input.state,
+        postcode: input.postcode,
+        country: input.country,
+        password2: input.password,
+        currency: bdtId,
+        language: "english",
+        clientip: undefined,
+      });
+      return { clientId: Number(r.clientid), email: input.email, name: `${input.firstname} ${input.lastname}`.trim() };
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      const msg = (e as Error).message;
+      if (/already exists|duplicate/i.test(msg)) throw new BackendError("An account with this email already exists. Please log in instead.", msg);
+      throw new BackendError("We could not create your account. Please check your details and try again.", msg);
+    }
+  },
+
+  async login(email, password): Promise<LoginResult | null> {
+    let v: { userid?: number | string; twoFactorEnabled?: boolean };
+    try {
+      v = await whmcs("ValidateLogin", { email, password2: password });
+    } catch (e) {
+      if (e instanceof WhmcsError) return null;
+      throw e;
+    }
+    if (v.twoFactorEnabled) {
+      throw new BackendError("Your account has two-factor login turned on. Please sign in at billing.chvhost.com for now.");
+    }
+    const found = await whmcs<{ clients?: { client?: RawClient[] } }>("GetClients", { search: email, limitnum: 10 });
+    const client = list<RawClient>(found.clients, "client").find((c) => c.email.toLowerCase() === email.toLowerCase());
+    if (!client) throw new BackendError("Your login worked, but no billing account is linked to it. Please contact support.");
+    return { clientId: Number(client.id), email: client.email, name: `${client.firstname} ${client.lastname}`.trim() };
+  },
+
+  async getClient(clientId): Promise<ClientDetails> {
+    const c = await clientRaw(clientId);
+    return {
+      id: clientId,
+      firstname: c.firstname,
+      lastname: c.lastname,
+      email: c.email,
+      phonenumber: s(c.phonenumber),
+      address1: s(c.address1),
+      city: s(c.city),
+      state: s(c.state),
+      postcode: s(c.postcode),
+      country: s(c.country),
+      credit: num(c.credit),
+      currencyCode: s(c.currency_code) || "BDT",
+    };
+  },
+
+  async paymentMethods() {
+    const r = await whmcs<{ paymentmethods?: unknown }>("GetPaymentMethods", {}, { revalidate: 3600 });
+    return list<{ module: string; displayname: string }>(r.paymentmethods, "paymentmethod").map((m) => ({ module: m.module, name: m.displayname }));
+  },
+
+  async addOrder(input) {
+    // Never place an order in a currency the site did not quote: WHMCS would
+    // price it in the client's currency, while checkout showed BDT.
+    const client = await clientRaw(input.clientId);
+    const clientCurrency = s(client.currency_code) || "BDT";
+    if (clientCurrency !== input.currencyCode) {
+      throw new BackendError(
+        `Your billing account is set to ${clientCurrency}, but this site charges in ${input.currencyCode}. Please contact support to switch your account to ${input.currencyCode}.`,
+      );
+    }
+    const params: Record<string, string | number | undefined> = {
+      clientid: input.clientId,
+      paymentmethod: input.paymentMethod,
+      promocode: input.promoCode || undefined,
+    };
+    input.products.forEach((p, i) => {
+      params[`pid[${i}]`] = p.pid;
+      params[`billingcycle[${i}]`] = p.cycle;
+      if (p.domain) params[`domain[${i}]`] = p.domain;
+    });
+    const offset = input.products.length;
+    input.domains.forEach((d, j) => {
+      const i = offset + j;
+      params[`domain[${i}]`] = d.domain;
+      params[`domaintype[${i}]`] = d.type;
+      params[`regperiod[${i}]`] = d.years;
+      if (d.eppcode) params[`eppcode[${i}]`] = d.eppcode;
+    });
+    try {
+      const r = await whmcs<{ orderid: number; invoiceid?: number }>("AddOrder", params);
+      return { orderId: Number(r.orderid), invoiceId: r.invoiceid ? Number(r.invoiceid) : null };
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (/promo/i.test(msg)) throw new BackendError("That promo code is not valid for this order.", msg);
+      throw new BackendError("We could not place your order. Please try again or contact support.", msg);
+    }
+  },
+
+  async invoices(clientId): Promise<InvoiceSummary[]> {
+    const r = await whmcs<{ invoices?: unknown }>("GetInvoices", { userid: clientId, limitnum: 100, orderby: "date", order: "desc" });
+    return list<Record<string, unknown>>(r.invoices, "invoice").map((i) => ({
+      id: num(i.id),
+      date: s(i.date),
+      dueDate: s(i.duedate),
+      total: num(i.total),
+      status: s(i.status),
+      currencyPrefix: s(i.currencyprefix),
+    }));
+  },
+
+  async invoice(clientId, invoiceId): Promise<Invoice | null> {
+    let r: Record<string, unknown>;
+    try {
+      r = await whmcs("GetInvoice", { invoiceid: invoiceId });
+    } catch {
+      return null;
+    }
+    if (num(r.userid) !== clientId) return null;
+    const client = await clientRaw(clientId);
+    const currencyCode = s(client.currency_code) || "BDT";
+    return {
+      id: invoiceId,
+      date: s(r.date),
+      dueDate: s(r.duedate),
+      subtotal: num(r.subtotal),
+      tax: num(r.tax) + num(r.tax2),
+      credit: num(r.credit),
+      total: num(r.total),
+      balance: num(r.balance),
+      status: s(r.status),
+      paymentMethod: s(r.paymentmethod),
+      currencyPrefix: await currencyPrefixFor(currencyCode),
+      items: list<Record<string, unknown>>(r.items, "item").map((it) => ({ description: s(it.description), amount: num(it.amount) })),
+    };
+  },
+
+  async invoiceForPayment(invoiceId) {
+    let r: Record<string, unknown>;
+    try {
+      r = await whmcs("GetInvoice", { invoiceid: invoiceId });
+    } catch {
+      return null;
+    }
+    const clientId = num(r.userid);
+    const c = await clientRaw(clientId);
+    return {
+      id: invoiceId,
+      clientId,
+      status: s(r.status),
+      balance: num(r.balance),
+      currencyCode: s(c.currency_code) || "BDT",
+      name: `${c.firstname} ${c.lastname}`.trim(),
+      email: c.email,
+    };
+  },
+
+  async addPayment(invoiceId, transactionId, amount, gateway) {
+    await whmcs("AddInvoicePayment", {
+      invoiceid: invoiceId,
+      transid: transactionId,
+      amount,
+      gateway,
+      date: whmcsNow(),
+    });
+  },
+
+  async services(clientId) {
+    const r = await whmcs<{ products?: unknown }>("GetClientsProducts", { clientid: clientId, limitnum: 200 });
+    return list<Record<string, unknown>>(r.products, "product").map((p) => ({
+      id: num(p.id),
+      name: s(p.name),
+      group: s(p.groupname),
+      domain: s(p.domain),
+      status: s(p.status),
+      nextDueDate: s(p.nextduedate),
+      amount: num(p.recurringamount),
+      cycle: s(p.billingcycle),
+      username: s(p.username) || undefined,
+      ip: s(p.dedicatedip) || undefined,
+      vpsid: vpsIdOf(p.customfields),
+    }));
+  },
+
+  async domains(clientId) {
+    const r = await whmcs<{ domains?: unknown }>("GetClientsDomains", { clientid: clientId, limitnum: 200 });
+    return list<Record<string, unknown>>(r.domains, "domain").map((d) => ({
+      id: num(d.id),
+      domain: s(d.domainname),
+      status: s(d.status),
+      expiryDate: s(d.expirydate),
+      nextDueDate: s(d.nextduedate),
+    }));
+  },
+
+  async tickets(clientId) {
+    const r = await whmcs<{ tickets?: unknown }>("GetTickets", { clientid: clientId, limitnum: 100 });
+    return list<Record<string, unknown>>(r.tickets, "ticket").map((t) => ({
+      id: num(t.id),
+      tid: s(t.tid),
+      subject: s(t.subject),
+      status: s(t.status),
+      lastReply: s(t.lastreply),
+      department: s(t.deptname),
+    }));
+  },
+
+  async departments() {
+    const r = await whmcs<{ departments?: unknown }>("GetSupportDepartments", {}, { revalidate: 3600 });
+    return list<Record<string, unknown>>(r.departments, "department").map((d) => ({ id: num(d.id), name: s(d.name) }));
+  },
+
+  async openTicket(clientId, deptId, subject, message) {
+    const r = await whmcs<{ tid: string }>("OpenTicket", { clientid: clientId, deptid: deptId, subject, message, markdown: true });
+    return { tid: s(r.tid) };
+  },
+
+  async tldPrice(tld, currencyCode) {
+    const currencyid = await currencyIdFor(currencyCode);
+    try {
+      const r = await whmcs<{ pricing?: Record<string, { register?: Record<string, string> }> }>(
+        "GetTLDPricing",
+        { currencyid },
+        { revalidate: 3600, tags: ["catalog"] },
+      );
+      const p = r.pricing?.[tld.replace(/^\./, "")]?.register?.["1"];
+      return p !== undefined && Number(p) >= 0 ? Number(p) : null;
+    } catch {
+      return null;
+    }
+  },
+};
