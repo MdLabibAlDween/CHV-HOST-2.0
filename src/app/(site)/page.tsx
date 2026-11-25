@@ -43,9 +43,9 @@ export default async function Home() {
       title: s.title,
       short: s.short,
       menu: s.menu,
+      quote: s.quote,
       products: catalog.products.filter((p) => (content.groupMap[s.slug] ?? []).includes(p.gid)),
-    }))
-    .filter((g) => g.products.length);
+    }));
   const productsFor = (slug: string) => catalog.products.filter((p) => (content.groupMap[slug] ?? []).includes(p.gid));
   const available = SERVICES.filter((s) => productsFor(s.slug).length).map((s) => s.slug);
   const startAt = startingPrice(catalog, allHostingGids);
@@ -139,7 +139,7 @@ export default async function Home() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionTitle eyebrow="Plans" title="Plans built for every budget" sub="Hosting, VPS, RDP, servers and licenses, live from our billing system. Pay in Taka and we set it up automatically." />
           <div className="mt-12">
-            <PlanTabs groups={groups} currencies={catalog.currencies} />
+            <PlanTabs groups={groups} currencies={catalog.currencies} phone={content.contact.phone} />
           </div>
         </div>
       </section>

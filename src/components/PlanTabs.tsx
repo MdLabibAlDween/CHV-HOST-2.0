@@ -11,6 +11,9 @@ export interface PlanGroup {
   short: string;
   /** top-level family: Hosting, VPS & RDP or Servers */
   menu: string;
+  /** sold by quote rather than fixed plans */
+  quote?: boolean;
+  /** empty: the tab shows a contact card until plans are added in WHMCS */
   products: Product[];
 }
 
@@ -20,18 +23,21 @@ const pill = (on: boolean) =>
   }`;
 
 /** Every WHMCS product group, grouped by family, without leaving the home page. */
-export function PlanTabs({ groups, currencies }: { groups: PlanGroup[]; currencies: Currency[] }) {
+export function PlanTabs({ groups, currencies, phone }: { groups: PlanGroup[]; currencies: Currency[]; phone: string }) {
   const menus = [...new Set(groups.map((g) => g.menu))];
-  const [menu, setMenu] = useState(menus[0]);
+  // open each family on its first tab that has plans, so visitors see prices first
+  const firstIn = (m: string) => (groups.find((g) => g.menu === m && g.products.length) ?? groups.find((g) => g.menu === m))?.slug ?? "";
+  const start = groups.find((g) => g.products.length) ?? groups[0];
+  const [menu, setMenu] = useState(start?.menu ?? "");
   const activeMenu = menus.includes(menu) ? menu : menus[0];
   const inMenu = groups.filter((g) => g.menu === activeMenu);
-  const [active, setActive] = useState(inMenu[0]?.slug);
+  const [active, setActive] = useState(start?.slug ?? "");
   const group = inMenu.find((g) => g.slug === active) ?? inMenu[0];
   if (!group) return null;
 
   const pickMenu = (m: string) => {
     setMenu(m);
-    setActive(groups.find((g) => g.menu === m)?.slug ?? "");
+    setActive(firstIn(m));
   };
 
   return (
@@ -70,7 +76,26 @@ export function PlanTabs({ groups, currencies }: { groups: PlanGroup[]; currenci
       </div>
 
       <div key={group.slug}>
-        <PlanGrid products={group.products} currencies={currencies} />
+        {group.products.length ? (
+          <PlanGrid products={group.products} currencies={currencies} />
+        ) : (
+          <div className="mx-auto max-w-3xl rounded-3xl border border-line bg-surface p-8 text-center sm:p-12">
+            <h3 className="text-2xl font-extrabold text-heading">{group.quote ? "Get a custom quote" : `Talk to us about ${group.title}`}</h3>
+            <p className="mx-auto mt-3 max-w-xl text-ink-dim">
+              {group.quote
+                ? "Every build is different. Tell us what you need and our team will reply with options and pricing."
+                : "Plans for this service are being set up. Our sales team can set you up right now."}
+            </p>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link href={`/contact?subject=${encodeURIComponent(group.title)}`} className="btn btn-primary">
+                Contact sales
+              </Link>
+              <a href={`tel:${phone}`} className="btn btn-ghost">
+                {phone}
+              </a>
+            </div>
+          </div>
+        )}
       </div>
 
       <p className="mt-8 text-center">
