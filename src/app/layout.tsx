@@ -8,11 +8,11 @@ const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono"
 export const metadata: Metadata = {
   metadataBase: new URL("https://chvhost.com"),
   title: {
-    default: "CHV Host | BDIX VPS, Windows VPS and Managed VPS in Bangladesh",
+    default: "CHV Host | BDIX Hosting, VPS and Domains in Bangladesh",
     template: "%s | CHV Host",
   },
   description:
-    "Linux and Windows VPS on the BDIX network with NVMe storage and full root access, set up automatically after payment. Domains too. Pay with bKash, Nagad, Rocket or card.",
+    "NVMe and LiteSpeed web hosting, BDIX hosting, VPS, RDP and domains for Bangladesh. Pay with bKash, Nagad, Rocket or card.",
   openGraph: { images: ["/brand/logo.png"], siteName: "CHV Host" },
 };
 

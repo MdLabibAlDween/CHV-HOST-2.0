@@ -24,17 +24,22 @@ const GROUPS: { title: string; links: [string, string][] }[] = [
   {
     title: "Services",
     links: [
+      ["Web Hosting", "/web-hosting"],
+      ["BDIX Hosting", "/bdix-hosting"],
+      ["Turbo Hosting", "/turbo-hosting"],
+      ["Reseller Hosting", "/reseller-hosting"],
       ["VPS & RDP", "/bdix-vps"],
       ["Windows VPS", "/windows-rdp"],
       ["Managed VPS", "/managed-vps"],
-      ["Domains", "/domains"],
     ],
   },
   {
     title: "Company",
     links: [
       ["Pricing", "/pricing"],
-      ["FAQ", "/faq"],
+      ["Domains", "/domains"],
+      ["Dedicated Server", "/dedicated-server"],
+      ["Licenses", "/license"],
       ["Contact Us", "/contact"],
     ],
   },
@@ -85,7 +90,7 @@ export function Footer({ content }: { content: SiteContent }) {
             <BrandLogo onDark className="h-16 w-auto" />
           </Link>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-ink-dim">
-            Fast Linux and Windows VPS on the BDIX network, plus domains, for Bangladesh. Real people on support 24/7 in Bengali and English.
+            Fast, secure and affordable web hosting, BDIX hosting, VPS and domains for Bangladesh, with real people on support 24/7 in Bengali and English.
           </p>
           <ul className="mt-6 space-y-3 text-sm">
             {contact.map((c) => (

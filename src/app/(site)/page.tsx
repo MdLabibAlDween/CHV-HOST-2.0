@@ -3,10 +3,10 @@ import { HeroTerminal } from "@/components/HeroTerminal";
 import { ContactForm } from "@/components/ContactForm";
 import { PlanTabs, type PlanGroup } from "@/components/PlanTabs";
 import { Faq, SectionTitle, ServicesGrid, StatsBand, WhyGrid } from "@/components/HomeSections";
-import { NetworkShowcase, ReviewsSection, SupportSection } from "@/components/HomeExtras";
+import { MigrationSection, NetworkShowcase, ReviewsSection, SupportSection } from "@/components/HomeExtras";
 import { CtaBand } from "@/components/CtaBand";
 import { Reveal } from "@/components/fx";
-import { getContent, publicFaq } from "@/lib/content";
+import { getContent } from "@/lib/content";
 import { getCatalog } from "@/lib/catalog";
 import type { Catalog } from "@/lib/types";
 import { SERVICES } from "@/lib/services";
@@ -37,8 +37,7 @@ export default async function Home() {
   const [content, catalog] = await Promise.all([getContent(), getCatalog()]);
   const hero = content.hero.slides[0];
   const [headline, highlight] = hero.title.split("|");
-  // every product family the site sells (the three VPS types)
-  const allGids = SERVICES.flatMap((s) => content.groupMap[s.slug] ?? []);
+  const allHostingGids = SERVICES.filter((s) => s.menu === "Hosting").flatMap((s) => content.groupMap[s.slug] ?? []);
   const groups: PlanGroup[] = SERVICES.map((s) => ({
       slug: s.slug,
       title: s.title,
@@ -49,8 +48,8 @@ export default async function Home() {
     }));
   const productsFor = (slug: string) => catalog.products.filter((p) => (content.groupMap[slug] ?? []).includes(p.gid));
   const available = SERVICES.filter((s) => productsFor(s.slug).length).map((s) => s.slug);
-  const startAt = startingPrice(catalog, allGids);
-  const faqHome = publicFaq(content.faq).filter((f) => f.home).slice(0, 6);
+  const startAt = startingPrice(catalog, allHostingGids);
+  const faqHome = content.faq.filter((f) => f.home).slice(0, 6);
 
   return (
     <>
@@ -108,7 +107,7 @@ export default async function Home() {
             </ul>
             {startAt ? (
               <p className="animate-fade-up mt-6 text-sm text-ink-dim sm:hidden" style={{ animationDelay: "450ms" }}>
-                VPS from <span className="font-bold text-heading">{startAt}</span>/month
+                Hosting from <span className="font-bold text-heading">{startAt}</span>/month
               </p>
             ) : null}
           </div>
@@ -124,7 +123,7 @@ export default async function Home() {
       <StatsBand
         stats={[
           [content.stats.customers, "Happy customers"],
-          [content.stats.websites, "Projects hosted"],
+          [content.stats.websites, "Websites hosted"],
           [content.stats.uptime, "Uptime target"],
           [content.stats.support, "Support"],
         ]}
@@ -138,7 +137,7 @@ export default async function Home() {
       {/* ───────── PLANS ───────── */}
       <section id="plans" className="scroll-mt-28 border-t border-white/10 bg-white/[0.02] py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionTitle eyebrow="Plans" title="Plans built for every budget" sub="Linux and Windows VPS, live from our billing system. Pay in Taka and your server is created automatically." />
+          <SectionTitle eyebrow="Plans" title="Plans built for every budget" sub="Hosting, VPS, RDP, servers and licenses, live from our billing system. Pay in Taka and we set it up automatically." />
           <div className="mt-12">
             <PlanTabs groups={groups} currencies={catalog.currencies} phone={content.contact.phone} />
           </div>
@@ -177,6 +176,7 @@ export default async function Home() {
         <WhyGrid />
       </section>
 
+      <MigrationSection migration={content.migration} />
       <ReviewsSection reviews={content.reviews} />
       <SupportSection content={content} />
       {/* ───────── FAQ ───────── */}
@@ -198,7 +198,7 @@ export default async function Home() {
             <div className="relative grid gap-10 px-6 py-12 sm:px-12 lg:grid-cols-[0.8fr_1.2fr]">
               <div>
                 <p className="text-sm font-semibold tracking-wider text-accent uppercase">Contact</p>
-                <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-heading">Talk to our server experts</h2>
+                <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-heading">Talk to our hosting experts</h2>
                 <p className="mt-4 text-ink-dim">Send a message and we reply by email, or call us. {content.support.hours}.</p>
                 <div className="mt-8 space-y-3 text-sm">
                   <a href={`tel:${content.contact.phone}`} className="btn btn-primary">{content.contact.phone}</a>
@@ -213,7 +213,7 @@ export default async function Home() {
         </Reveal>
       </section>
 
-      <CtaBand phone={content.contact.phone} title="Ready to launch your server?" text="Pick a plan, choose your operating system, pay with bKash, Nagad, Rocket or card, and your VPS is created automatically." />
+      <CtaBand phone={content.contact.phone} title="Ready to launch your website?" text="Pick a plan in minutes, pay with bKash, Nagad, Rocket or card, and we set everything up automatically." />
     </>
   );
 }

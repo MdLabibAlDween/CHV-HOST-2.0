@@ -16,14 +16,6 @@ const nextConfig: NextConfig = {
   // Lets a production build live beside the dev server's .next folder (e.g. NEXT_DIST_DIR=.next-prod).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
-  // products no longer sold: old links land on the home page instead of a 404
-  async redirects() {
-    return ["web-hosting", "bdix-hosting", "turbo-hosting", "wordpress-hosting", "reseller-hosting", "dedicated-server", "license", "ivac"].map((slug) => ({
-      source: `/${slug}`,
-      destination: "/",
-      permanent: false,
-    }));
-  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FAQ_CATEGORIES, publicFaq, RETIRED_FAQ_CATEGORIES, getContent } from "@/lib/content";
+import { FAQ_CATEGORIES, getContent } from "@/lib/content";
 import { FaqBrowser } from "@/components/FaqBrowser";
 import { CtaBand } from "@/components/CtaBand";
 
@@ -14,7 +14,7 @@ export default async function FaqPage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: publicFaq(content.faq).map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    mainEntity: content.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
   return (
     <>
@@ -31,7 +31,7 @@ export default async function FaqPage() {
         </div>
       </section>
       <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
-        <FaqBrowser items={publicFaq(content.faq)} categories={FAQ_CATEGORIES.filter((c) => !RETIRED_FAQ_CATEGORIES.includes(c))} />
+        <FaqBrowser items={content.faq} categories={FAQ_CATEGORIES} />
       </div>
       <CtaBand phone={content.contact.phone} title="Still need help?" text="Open a ticket from your account or send us a message. Real people reply, in Bengali or English." />
     </>

@@ -95,6 +95,29 @@ function ArtGlobe() {
     </svg>
   );
 }
+function ArtGauge() {
+  return (
+    <svg viewBox="0 0 120 80" className="h-full w-full" aria-hidden>
+      <path d="M14 70a46 46 0 0 1 92 0" fill="none" stroke="currentColor" strokeOpacity="0.18" strokeWidth="10" strokeLinecap="round" />
+      <path d="M14 70a46 46 0 0 1 80-31" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" />
+      <path d="M60 70 88 42" stroke="#e2e8f0" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="60" cy="70" r="6" fill="#e2e8f0" />
+    </svg>
+  );
+}
+function ArtTree() {
+  return (
+    <svg viewBox="0 0 120 90" className="h-full w-full" aria-hidden>
+      <g stroke="currentColor" strokeOpacity="0.55" strokeWidth="2" fill="none">
+        <path d="M60 22v20M24 42h72M24 42v18M60 42v18M96 42v18" />
+      </g>
+      <circle cx="60" cy="14" r="10" fill="currentColor" />
+      {[24, 60, 96].map((x) => (
+        <rect key={x} x={x - 11} y="60" width="22" height="18" rx="4" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeOpacity="0.55" />
+      ))}
+    </svg>
+  );
+}
 function ArtCloud() {
   return (
     <svg viewBox="0 0 120 90" className="h-full w-full" aria-hidden>
@@ -106,6 +129,19 @@ function ArtCloud() {
   );
 }
 
+function ArtNetwork() {
+  return (
+    <svg viewBox="0 0 120 90" className="h-full w-full" aria-hidden>
+      <g stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.6" fill="none">
+        <path d="M60 45 22 18M60 45l38-27M60 45 22 72M60 45l38 27M22 18v54M98 18v54" />
+      </g>
+      <circle cx="60" cy="45" r="11" fill="currentColor" />
+      {[[22, 18], [98, 18], [22, 72], [98, 72]].map(([x, y]) => (
+        <circle key={`${x}${y}`} cx={x} cy={y} r="6" fill="currentColor" fillOpacity="0.25" stroke="currentColor" strokeOpacity="0.7" />
+      ))}
+    </svg>
+  );
+}
 function ArtWindows() {
   return (
     <svg viewBox="0 0 120 90" className="h-full w-full" aria-hidden>
@@ -134,10 +170,14 @@ interface GridItem {
 }
 
 const SERVICES_GRID: GridItem[] = [
-  { slug: "bdix-vps", title: "VPS & RDP", text: "Virtual servers on BDIX with full root access, NVMe storage and the operating system you choose.", bullets: ["Linux or Windows", "Ready minutes after payment"], cta: "View VPS plans", href: "/bdix-vps", icon: ICON.cloud, art: ArtCloud, tint: "from-primary/22", accent: "text-accent" },
-  { slug: "windows-rdp", title: "Windows VPS", text: "Windows Server with Remote Desktop, ready for trading, automation and remote work.", bullets: ["Remote Desktop (RDP)", "Administrator access"], cta: "View Windows plans", href: "/windows-rdp", icon: ICON.panel, art: ArtWindows, tint: "from-[#0ea5e9]/16", accent: "text-[#7dd3fc]" },
-  { slug: "managed-vps", title: "Managed VPS", text: "We handle updates, security and monitoring, so you can focus on your application.", bullets: ["Updates and monitoring", "Expert support"], cta: "View managed plans", href: "/managed-vps", icon: ICON.shield, art: ArtServer, tint: "from-[#10b981]/16", accent: "text-[#34d399]" },
-  { slug: "domains", title: "Domain Names", text: "Register a new domain or transfer one you own, with clear prices in Taka.", bullets: [".com, .net, .xyz and more", "Register or transfer"], cta: "Search domains", href: "/domains", icon: ICON.globe, art: ArtGlobe, tint: "from-secondary/18", accent: "text-secondary" },
+  { slug: "web-hosting", title: "Web Hosting", text: "Start or move your website to fast NVMe hosting with LiteSpeed and free SSL.", bullets: ["cPanel + LiteSpeed", "Free SSL and daily backups"], cta: "Get started", href: "/web-hosting", icon: ICON.server, art: ArtServer, tint: "from-primary/22", accent: "text-accent" },
+  { slug: "domains", title: "Domain Names", text: "Find and register the perfect .com, .xyz or .shop name for your brand in minutes.", bullets: [".com, .net, .xyz and more", "Clear renewal prices"], cta: "Search domains", href: "/domains", icon: ICON.globe, art: ArtGlobe, tint: "from-secondary/18", accent: "text-secondary" },
+  { slug: "bdix-hosting", title: "BDIX Hosting", text: "Local routes for visitors in Bangladesh, plus a global uplink.", bullets: ["Lower latency in BD", "International uplink"], cta: "View plans", href: "/bdix-hosting", icon: ICON.network, art: ArtNetwork, tint: "from-[#3b82f6]/18", accent: "text-[#60a5fa]" },
+  { slug: "turbo-hosting", title: "Turbo Hosting", text: "More CPU and tuned LiteSpeed cache for busy sites and online shops.", bullets: ["Extra CPU and RAM", "LSCache tuned"], cta: "View plans", href: "/turbo-hosting", icon: ICON.bolt, art: ArtGauge, tint: "from-[#10b981]/16", accent: "text-[#34d399]" },
+  { slug: "reseller-hosting", title: "Reseller Hosting", text: "Launch your own hosting brand with WHM and white-label panels.", bullets: ["Full WHM control", "Custom nameservers"], cta: "Get started", href: "/reseller-hosting", icon: ICON.users, art: ArtTree, tint: "from-[#f59e0b]/14", accent: "text-[#fbbf24]" },
+  { slug: "bdix-vps", title: "VPS & RDP", text: "Virtual servers on BDIX with full root access and the operating system you choose.", bullets: ["Linux or Windows", "Ready minutes after payment"], cta: "Explore VPS", href: "/bdix-vps", icon: ICON.cloud, art: ArtCloud, tint: "from-[#6366f1]/18", accent: "text-[#a5b4fc]" },
+  { slug: "windows-rdp", title: "Windows VPS", text: "Windows Server with administrator access, ready over Remote Desktop.", bullets: ["Remote Desktop (RDP)", "Administrator access"], cta: "View Windows plans", href: "/windows-rdp", icon: ICON.panel, art: ArtWindows, tint: "from-[#0ea5e9]/16", accent: "text-[#7dd3fc]" },
+  { slug: "dedicated-server", title: "Dedicated Servers", text: "A whole physical server for heavy workloads, with no neighbours.", bullets: ["Dedicated hardware", "Full control"], cta: "View servers", href: "/dedicated-server", icon: ICON.disk, art: ArtServer, tint: "from-[#a855f7]/14", accent: "text-[#d8b4fe]", optional: true },
 ];
 
 /* 12-column bento: two big cards, then rows of three or two */
@@ -161,12 +201,12 @@ export function ServicesGrid({ available }: { available: string[] }) {
         <Reveal className="max-w-2xl">
           <p className="text-sm font-semibold tracking-wider text-accent uppercase">What we offer</p>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-heading sm:text-4xl">
-            Servers that are <span className="grad-text">ready when you are</span>
+            Everything you need to <span className="grad-text">succeed online</span>
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-ink-dim sm:text-lg">Linux and Windows VPS on the BDIX network, set up automatically after payment and billed in Taka. Plus domains for your projects.</p>
+          <p className="mt-4 text-base leading-relaxed text-ink-dim sm:text-lg">From fast hosting to your own domain name, every service your website needs, in one place and billed in Taka.</p>
         </Reveal>
         <Link href="/pricing" className="btn btn-primary">
-          See all plans
+          Explore all services
           <Glyph d={ICON.arrow} className="h-4 w-4" />
         </Link>
       </div>
@@ -213,20 +253,20 @@ export function ServicesGrid({ available }: { available: string[] }) {
 /* ---------- why choose us ---------- */
 
 const WHY = [
-  { icon: ICON.disk, title: "NVMe SSD storage", text: "Every server runs on NVMe drives, several times faster than regular SSDs." },
-  { icon: ICON.bolt, title: "Ready in minutes", text: "Pay the invoice and your server is created automatically with the OS you chose." },
-  { icon: ICON.lock, title: "Full root access", text: "Root on Linux or Administrator on Windows. Install whatever you need." },
-  { icon: ICON.backup, title: "Your own control panel", text: "Start, stop, restart and reinstall your server any time." },
-  { icon: ICON.shield, title: "DDoS protection", text: "Network-level DDoS protection keeps your server online." },
+  { icon: ICON.disk, title: "NVMe SSD storage", text: "Every plan runs on NVMe drives, several times faster than regular SSDs." },
+  { icon: ICON.bolt, title: "LiteSpeed web server", text: "LiteSpeed and LSCache make PHP and WordPress sites load faster." },
+  { icon: ICON.lock, title: "Free SSL", text: "HTTPS is enabled automatically on every website you host." },
+  { icon: ICON.backup, title: "Daily backups", text: "Your files and databases are backed up daily, restorable from cPanel." },
+  { icon: ICON.shield, title: "DDoS protection", text: "Cloudflare CDN and DDoS protection keep your site online." },
   { icon: ICON.network, title: "BDIX connectivity", text: "Local routes inside Bangladesh, plus an international uplink." },
-  { icon: ICON.panel, title: "Linux or Windows", text: "Ubuntu, AlmaLinux, Rocky, Debian-family and Windows Server templates." },
+  { icon: ICON.panel, title: "cPanel included", text: "The control panel you already know, with one-click installers." },
   { icon: ICON.headset, title: "24/7 local support", text: "Real people help you in Bengali and English, any time." },
 ];
 
 export function WhyGrid() {
   return (
     <div>
-      <SectionTitle eyebrow="Why CHV Host" title="Everything your server needs" sub="Fast hardware, a local network and real support, so you can focus on your work." />
+      <SectionTitle eyebrow="Why CHV Host" title="Everything your website needs to thrive" sub="Infrastructure, security and support, handled so you can focus on building." />
       <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {WHY.map((f, i) => (
           <Reveal key={f.title} delay={i * 40}>
@@ -244,7 +284,7 @@ export function WhyGrid() {
 
 /* ---------- infrastructure + payments strip ---------- */
 
-const INFRA = ["NVMe SSD", "KVM virtualization", "Linux & Windows", "Full root access", "DDoS protection", "BDIX network", "Remote Desktop", "24/7 support"];
+const INFRA = ["NVMe SSD", "LiteSpeed", "CloudLinux", "cPanel / WHM", "Cloudflare CDN", "DDoS protection", "Daily backups", "BDIX network"];
 
 export function InfraStrip() {
   return (

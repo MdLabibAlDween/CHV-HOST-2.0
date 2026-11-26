@@ -4,7 +4,7 @@ import Link from "next/link";
 export function CtaBand({
   phone,
   title = "Not sure which plan fits?",
-  text = "Tell us about your project and our team will recommend the right server, in Bengali or English.",
+  text = "Tell us about your website and our team will recommend the right plan, in Bengali or English.",
   subject,
 }: {
   phone: string;

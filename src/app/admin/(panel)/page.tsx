@@ -110,7 +110,7 @@ export default async function Dashboard() {
                         <span className="ml-2 text-xs text-warn">some hidden</span>
                       ) : null}
                     </span>
-                    {page ? <span className="text-heading">{page}</span> : <span className="text-ink-dim">Not sold on the website</span>}
+                    {page ? <span className="text-heading">{page}</span> : <span className="text-warn">Not on any page</span>}
                   </summary>
                   <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                     {catalog.products
@@ -135,6 +135,11 @@ export default async function Dashboard() {
         ) : (
           <p className="text-sm text-ink-dim">No products loaded from WHMCS yet.</p>
         )}
+        {groups.some(([, , page]) => !page) ? (
+          <div className="mt-4">
+            <Notice tone="warn">Products in a group that is not on any page are not shown on the site. Ask your developer to add the group to the page map.</Notice>
+          </div>
+        ) : null}
       </Card>
 
       <Card title="VPS control (Virtualizor)" sub={virtualizorPanelUrl() ?? "Not set up"}>
