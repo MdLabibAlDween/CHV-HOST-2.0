@@ -105,7 +105,12 @@ export function PlanGrid({ products, currencies }: Props) {
                 {p.tagline ? <p className="mt-1 text-sm text-ink-dim">{p.tagline}</p> : null}
 
                 <div className="mt-4 min-h-[3.75rem] [perspective:400px] sm:mt-6 sm:min-h-[4.5rem]">
-                  {price ? (
+                  {price && price.amount + price.setup <= 0 ? (
+                    <div className="flip-in">
+                      <span className="text-3xl font-extrabold tracking-tight text-heading">Custom</span>
+                      <p className="mt-1 text-xs text-ink-dim">Price on request</p>
+                    </div>
+                  ) : price ? (
                     <div key={`${currency.code}-${active}`} className="flip-in">
                       <span className="text-4xl font-extrabold tracking-tight text-heading">{money(price.amount, currency)}</span>
                       <span className="ml-1 text-sm text-ink-dim">/{months === 1 ? "mo" : CYCLE_LABEL[active].toLowerCase()}</span>
@@ -132,6 +137,13 @@ export function PlanGrid({ products, currencies }: Props) {
 
                 {p.outOfStock ? (
                   <span className="btn btn-ghost mt-6 cursor-not-allowed opacity-60">Out of stock</span>
+                ) : !price ? (
+                  <span className="btn btn-ghost mt-6 cursor-not-allowed opacity-60">Choose another billing cycle</span>
+                ) : price.amount + price.setup <= 0 ? (
+                  // ৳0 in WHMCS means "price on request": never let it be ordered for free
+                  <a href={`/contact?subject=${encodeURIComponent(p.name)}`} className="btn btn-ghost mt-6">
+                    Contact sales
+                  </a>
                 ) : (
                   <a
                     href={`/cart/add?pid=${p.pid}&cycle=${active}&currency=${currency.code}`}

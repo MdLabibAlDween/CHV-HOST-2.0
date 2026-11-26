@@ -5,7 +5,7 @@ import { getCatalog } from "@/lib/catalog";
 import { CYCLES, CYCLE_LABEL } from "@/lib/types";
 import { removeCartItemAction, setPromoAction } from "@/app/actions/customer";
 import { CycleSelect, DomainAttach } from "@/components/CartControls";
-import { inputCls } from "@/components/AuthForms";
+import { inputCls } from "@/lib/ui-classes";
 import { Steps } from "@/components/Steps";
 
 export const metadata: Metadata = { title: "Cart", robots: { index: false } };

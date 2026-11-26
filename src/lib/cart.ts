@@ -102,7 +102,14 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
         price: price ? price.amount : null,
         setup: price?.setup ?? 0,
         wantsDomain: true,
-        error: !p ? "This plan is no longer available." : !price ? "Not available for this billing cycle." : undefined,
+        // a ৳0 plan would get a ৳0 invoice that WHMCS marks paid at once: never sell it online
+        error: !p
+          ? "This plan is no longer available."
+          : !price
+            ? "Not available for this billing cycle."
+            : price.amount + (price.setup ?? 0) <= 0
+              ? "This plan is priced on request. Please contact sales."
+              : undefined,
       });
     } else {
       const tld = item.domain.slice(item.domain.indexOf("."));

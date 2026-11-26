@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction, registerAction, type FormState } from "@/app/actions/customer";
 
-export const inputCls =
-  "w-full rounded-lg border border-line bg-surface-2 px-4 py-3 text-heading placeholder:text-ink-dim/50 focus:border-blue-400 focus:outline-none";
+import { inputCls } from "@/lib/ui-classes";
+export { inputCls };
 
 export const DIVISIONS = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Barishal", "Sylhet", "Rangpur", "Mymensingh"];
 
