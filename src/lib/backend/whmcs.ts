@@ -43,6 +43,15 @@ function whmcsNow(): string {
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
 
+/** WHMCS actions that send email or provision services can take 20 s+; stay under nginx's 60 s limit. */
+const SLOW_MS = 45_000;
+
+async function clientIdByEmail(email: string): Promise<number | null> {
+  const found = await whmcs<{ clients?: unknown }>("GetClients", { search: email, limitnum: 10 });
+  const c = list<{ id?: number | string; email?: string }>(found.clients, "client").find((x) => String(x.email).toLowerCase() === email.toLowerCase());
+  return c ? Number(c.id) : null;
+}
+
 interface RawClient {
   id?: number | string;
   userid?: number | string;
@@ -86,6 +95,9 @@ export const whmcsBackend: Backend = {
       // currency and ZiniPay (BDT) cannot take the payment.
       const bdtId = await currencyIdFor("BDT");
       if (!bdtId) throw new BackendError("Account sign-up is temporarily unavailable. Please try again in a minute.");
+      if (await clientIdByEmail(input.email)) {
+        throw new BackendError("An account with this email already exists. Please log in instead.");
+      }
       const r = await whmcs<{ clientid: number }>("AddClient", {
         firstname: input.firstname,
         lastname: input.lastname,
@@ -100,10 +112,27 @@ export const whmcsBackend: Backend = {
         currency: bdtId,
         language: "english",
         clientip: undefined,
-      });
+      }, { timeoutMs: SLOW_MS });
       return { clientId: Number(r.clientid), email: input.email, name: `${input.firstname} ${input.lastname}`.trim() };
     } catch (e) {
       if (e instanceof BackendError) throw e;
+      if (isUnknownOutcome(e)) {
+        // WHMCS may still have created the account (it sends the welcome email first).
+        // Only continue if the new account accepts the password this visitor just chose,
+        // so nobody can get into an existing account by signing up with its email.
+        for (let i = 0; i < 6; i++) {
+          const ok = await this.login(input.email, input.password).catch(() => null);
+          if (ok) {
+            console.warn(`AddClient timed out but client ${ok.clientId} exists and the password matches`);
+            return ok;
+          }
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+        throw new BackendError(
+          "Creating your account is taking longer than usual. Please try logging in in a minute; if that fails, contact support.",
+          (e as Error).message,
+        );
+      }
       const msg = (e as Error).message;
       if (/already exists|duplicate/i.test(msg)) throw new BackendError("An account with this email already exists. Please log in instead.", msg);
       throw new BackendError("We could not create your account. Please check your details and try again.", msg);
@@ -275,7 +304,7 @@ export const whmcsBackend: Backend = {
       amount,
       gateway,
       date: whmcsNow(),
-    });
+    }, { timeoutMs: 90_000 });
   },
 
   async services(clientId) {
@@ -324,8 +353,20 @@ export const whmcsBackend: Backend = {
   },
 
   async openTicket(clientId, deptId, subject, message) {
-    const r = await whmcs<{ tid: string }>("OpenTicket", { clientid: clientId, deptid: deptId, subject, message, markdown: true });
-    return { tid: s(r.tid) };
+    const known = new Set((await this.tickets(clientId)).map((t) => t.id));
+    try {
+      const r = await whmcs<{ tid: string }>("OpenTicket", { clientid: clientId, deptid: deptId, subject, message, markdown: true }, { timeoutMs: SLOW_MS });
+      return { tid: s(r.tid) };
+    } catch (e) {
+      if (!isUnknownOutcome(e)) throw e;
+      // it may have been opened while WHMCS was sending the emails
+      for (let i = 0; i < 4; i++) {
+        const created = (await this.tickets(clientId).catch(() => [])).find((t) => !known.has(t.id) && t.subject === subject);
+        if (created) return { tid: created.tid };
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+      throw new BackendError("Your ticket is taking longer than usual. Please check your ticket list in a minute before sending it again.", (e as Error).message);
+    }
   },
 
   async ticket(clientId, ticketId) {
@@ -359,15 +400,18 @@ export const whmcsBackend: Backend = {
     if (!t) throw new BackendError("Ticket not found.");
     if (t.status === "Closed") throw new BackendError("This ticket is closed. Please open a new one.");
     try {
-      await whmcs("AddTicketReply", { ticketid: ticketId, clientid: clientId, message, markdown: true });
+      await whmcs("AddTicketReply", { ticketid: ticketId, clientid: clientId, message, markdown: true }, { timeoutMs: SLOW_MS });
     } catch (e) {
+      if (isUnknownOutcome(e)) {
+        throw new BackendError("Your reply is taking longer than usual and may already be sent. Please refresh the page before sending it again.", (e as Error).message);
+      }
       throw new BackendError("We could not send your reply. Please reply to our email instead, or try again later.", (e as Error).message);
     }
   },
 
   async updateProfile(clientId, input) {
     try {
-      await whmcs("UpdateClient", { clientid: clientId, ...input });
+      await whmcs("UpdateClient", { clientid: clientId, ...input }, { timeoutMs: SLOW_MS });
     } catch (e) {
       throw new BackendError("We could not save your details. Please check them and try again.", (e as Error).message);
     }
@@ -375,7 +419,7 @@ export const whmcsBackend: Backend = {
 
   async resetPassword(email) {
     try {
-      await whmcs("ResetPassword", { email });
+      await whmcs("ResetPassword", { email }, { timeoutMs: SLOW_MS });
     } catch (e) {
       if (isPermissionError(e) || !(e instanceof WhmcsError)) {
         throw new BackendError("Password reset is not available right now. Please contact support and we will help you.", (e as Error).message);

@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { backend } from "./backend";
 import { zinipayCreate, zinipayVerify } from "./zinipay";
+import { isUnknownOutcome } from "./whmcs";
 
 /**
  * On-site invoice payments through ZiniPay, recorded in WHMCS with AddInvoicePayment.
@@ -26,6 +27,8 @@ export interface PaymentEntry {
   method?: string;
   createdAt: string;
   paidAt?: string;
+  /** set while AddInvoicePayment runs; stops a second recording if WHMCS answers slowly */
+  recordingAt?: string;
 }
 
 const FILE = path.join(process.cwd(), "data", "payment-ledger.json");
@@ -96,7 +99,10 @@ export async function startPayment(clientId: number, invoiceId: number, origin: 
   return { ok: true, url: created.paymentUrl };
 }
 
-export type SettleResult = { state: "paid" | "pending" | "failed" | "unknown" | "error"; invoiceId?: number };
+/** retry: the payment is real but not yet recorded in WHMCS; webhooks should answer "try again later" */
+export type SettleResult = { state: "paid" | "pending" | "failed" | "unknown" | "error"; invoiceId?: number; retry?: boolean };
+
+const RECORDING_GRACE_MS = 10 * 60_000;
 
 /** Verifies a ZiniPay invoice and, when completed, records the payment in WHMCS exactly once. */
 export function settlePayment(find: { ref?: string; zinipayId?: string }): Promise<SettleResult> {
@@ -124,8 +130,33 @@ export function settlePayment(find: { ref?: string; zinipayId?: string }): Promi
     const inv = await b.invoiceForPayment(entry.invoiceId);
     if (!inv) return { state: "error", invoiceId: entry.invoiceId };
     if (inv.status !== "Paid") {
-      await b.addPayment(entry.invoiceId, v.transactionId || `zinipay-${entry.zinipayId}`, v.amount, process.env.ZINIPAY_WHMCS_GATEWAY || "zinipay");
+      // an earlier attempt may still be running inside WHMCS (it provisions the service first)
+      if (entry.recordingAt && Date.now() - Date.parse(entry.recordingAt) < RECORDING_GRACE_MS) {
+        return { state: "pending", invoiceId: entry.invoiceId, retry: true };
+      }
+      entry.recordingAt = new Date().toISOString();
+      await write(entries);
+      try {
+        await b.addPayment(entry.invoiceId, v.transactionId || `zinipay-${entry.zinipayId}`, v.amount, process.env.ZINIPAY_WHMCS_GATEWAY || "zinipay");
+      } catch (e) {
+        if (!isUnknownOutcome(e)) {
+          delete entry.recordingAt;
+          await write(entries);
+          throw e;
+        }
+        // WHMCS did not answer in time: it may still record the payment, so never send it twice
+        let recorded = false;
+        for (let i = 0; i < 12 && !recorded; i++) {
+          await new Promise((r) => setTimeout(r, 5000));
+          recorded = (await b.invoiceForPayment(entry.invoiceId).catch(() => null))?.status === "Paid";
+        }
+        if (!recorded) {
+          console.error(`AddInvoicePayment for invoice ${entry.invoiceId} timed out; will check again after ${RECORDING_GRACE_MS / 60_000} min`);
+          return { state: "pending", invoiceId: entry.invoiceId, retry: true };
+        }
+      }
     }
+    delete entry.recordingAt;
     entry.status = "paid";
     entry.transactionId = v.transactionId;
     entry.method = v.method;

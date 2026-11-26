@@ -25,6 +25,8 @@ async function handle(req: NextRequest) {
     const r = await settlePayment({ zinipayId: id });
     if (r.state === "unknown") return NextResponse.json({ error: "unknown invoice" }, { status: 404 });
     if (r.state === "error") return NextResponse.json({ error: "verification failed" }, { status: 502 });
+    // paid at ZiniPay but WHMCS has not confirmed yet: ask ZiniPay to call again later
+    if (r.retry) return NextResponse.json({ error: "recording in progress" }, { status: 503 });
     return NextResponse.json({ ok: true, state: r.state });
   } catch (e) {
     console.error(e);

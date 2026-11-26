@@ -1,4 +1,6 @@
 import "server-only";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { unstable_cache } from "next/cache";
 import { whmcs, whmcsConfigured } from "./whmcs";
 import { seedCatalog } from "./seed-catalog";
@@ -86,8 +88,8 @@ function productionFallback(error: string): Catalog {
 
 async function loadFromWhmcs(): Promise<Catalog> {
   const [prod, cur] = await Promise.all([
-    whmcs<{ products?: { product?: RawProduct[] } }>("GetProducts"),
-    whmcs<{ currencies?: { currency?: RawCurrency[] } }>("GetCurrencies"),
+    whmcs<{ products?: { product?: RawProduct[] } }>("GetProducts", {}, { timeoutMs: 30_000 }),
+    whmcs<{ currencies?: { currency?: RawCurrency[] } }>("GetCurrencies", {}, { timeoutMs: 30_000 }),
   ]);
   const currencies: Currency[] = (cur.currencies?.currency ?? []).map((c) => ({
     id: Number(c.id),
@@ -103,6 +105,33 @@ async function loadFromWhmcs(): Promise<Catalog> {
   };
 }
 
+/**
+ * Last catalog that loaded from WHMCS, kept on disk (data/ survives deploys). If a sync fails
+ * because WHMCS is busy for a moment, visitors keep seeing real plans and prices instead of
+ * an empty page for the next 15 minutes.
+ */
+const LAST_GOOD_FILE = path.join(process.cwd(), "data", "catalog-last-good.json");
+
+async function saveLastGood(c: Catalog) {
+  try {
+    await fs.mkdir(path.dirname(LAST_GOOD_FILE), { recursive: true });
+    const tmp = `${LAST_GOOD_FILE}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(c), "utf8");
+    await fs.rename(tmp, LAST_GOOD_FILE);
+  } catch (e) {
+    console.error("Could not save catalog copy:", (e as Error).message);
+  }
+}
+
+async function readLastGood(): Promise<Catalog | null> {
+  try {
+    const c = JSON.parse(await fs.readFile(LAST_GOOD_FILE, "utf8")) as Catalog;
+    return c.source === "whmcs" && Array.isArray(c.products) && c.products.length ? c : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Raw catalog, cached 15 minutes. `revalidateTag("catalog")` forces a sync. */
 export const getRawCatalog = unstable_cache(
   async (): Promise<Catalog> => {
@@ -113,10 +142,14 @@ export const getRawCatalog = unstable_cache(
       return seedCatalog;
     }
     try {
-      return await loadFromWhmcs();
+      const fresh = await loadFromWhmcs();
+      if (fresh.products.length) await saveLastGood(fresh);
+      return fresh;
     } catch (e) {
       const message = (e as Error).message;
       console.error("WHMCS catalog sync failed:", message);
+      const last = await readLastGood();
+      if (last) return { ...last, error: `${message} (showing prices from ${last.fetchedAt})` };
       if (process.env.NODE_ENV === "production" && !demoAllowed()) return productionFallback(message);
       return { ...seedCatalog, error: message };
     }
