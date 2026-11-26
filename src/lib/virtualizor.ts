@@ -139,3 +139,20 @@ export type PowerAction = (typeof POWER_ACTIONS)[number];
 export async function vpsPower(vpsid: number, action: PowerAction): Promise<void> {
   await call("vs", { action, serid: 0, vpsid });
 }
+
+let checkCache: { at: number; result: { ok: true } | { ok: false; error: string } } | null = null;
+
+/** Read-only call (list one VPS) that proves the URL, key and pass really work. Cached 5 minutes. */
+export async function virtualizorCheck(): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!virtualizorConfigured()) return { ok: false, error: "API key not set" };
+  if (checkCache && Date.now() - checkCache.at < 5 * 60_000) return checkCache.result;
+  let result: { ok: true } | { ok: false; error: string };
+  try {
+    await call("vs", { page: 1, reqpp: 1 });
+    result = { ok: true };
+  } catch (e) {
+    result = { ok: false, error: (e as Error).message.slice(0, 160) };
+  }
+  checkCache = { at: Date.now(), result };
+  return result;
+}

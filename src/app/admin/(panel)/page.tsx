@@ -5,7 +5,7 @@ import { getLeads } from "@/lib/content";
 import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs";
 import { zinipayConfigured } from "@/lib/zinipay";
 import { listPayments } from "@/lib/payments";
-import { virtualizorConfigured, virtualizorPanelUrl } from "@/lib/virtualizor";
+import { virtualizorCheck, virtualizorConfigured, virtualizorPanelUrl } from "@/lib/virtualizor";
 import { syncNowAction } from "../actions";
 import { SERVICES } from "@/lib/services";
 import { seedGroupMap } from "@/lib/seed-catalog";
@@ -17,6 +17,7 @@ export default async function Dashboard() {
   // the layout's check runs in parallel with this page, so check here before loading any data
   await requireAdmin();
   const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
+  const vz = await virtualizorCheck();
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;
   const newLeads = leads.filter((l) => Date.parse(l.at) > week).length;
@@ -114,7 +115,14 @@ export default async function Dashboard() {
       </Card>
 
       <Card title="VPS control (Virtualizor)" sub={virtualizorPanelUrl() ?? "Not set up"}>
-        <Status ok={virtualizorConfigured()} label={virtualizorConfigured() ? "API connected" : "API key not set"} />
+        <Status ok={vz.ok} label={vz.ok ? "API connected (test call worked)" : virtualizorConfigured() ? "API not working" : "API key not set"} />
+        {!vz.ok && virtualizorConfigured() ? (
+          <div className="mt-4">
+            <Notice tone="bad">
+              Virtualizor answered: <span className="font-mono">{vz.error}</span>. Check VIRTUALIZOR_URL (admin port 4085), that the key and pass are from the same API pair, that this server&apos;s IP is allowed in Virtualizor&apos;s API settings, and VIRTUALIZOR_INSECURE_TLS=true if the panel uses a self-signed certificate.
+            </Notice>
+          </div>
+        ) : null}
         <p className="mt-3 text-sm text-ink-dim">
           Customers can start, stop, restart and power off their own VPS from their account, and open the Virtualizor control panel. The VPS is matched through the &quot;vpsid&quot; custom field the WHMCS Virtualizor module fills in.
         </p>
