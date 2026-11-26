@@ -4,7 +4,8 @@ import { money, priceCart, readCart, fieldLabel } from "@/lib/cart";
 import { getCatalog } from "@/lib/catalog";
 import { CYCLES, CYCLE_LABEL } from "@/lib/types";
 import { removeCartItemAction, setPromoAction } from "@/app/actions/customer";
-import { CycleSelect, DomainAttach, ProductFields } from "@/components/CartControls";
+import { CycleSelect, ProductFields } from "@/components/CartControls";
+import { DomainChoice } from "@/components/DomainChoice";
 import { inputCls } from "@/lib/ui-classes";
 import { Steps } from "@/components/Steps";
 import { ServerSetup } from "@/components/ServerSetup";
@@ -73,7 +74,14 @@ export default async function CartPage() {
                       hostname={l.server.hostname}
                     />
                   ) : null}
-                  {l.item.kind === "product" && l.wantsDomain ? <DomainAttach id={l.item.id} value={l.item.domain} /> : null}
+                  {l.item.kind === "product" && l.wantsDomain
+                    ? (() => {
+                        const it = l.item;
+                        const linked = priced.cart.items.find((d) => d.kind === "domain" && d.for === it.id);
+                        const mode = linked?.kind === "domain" ? linked.type : it.domain ? "existing" : undefined;
+                        return <DomainChoice id={it.id} current={it.domain} currentMode={mode} />;
+                      })()
+                    : null}
                   <form action={removeCartItemAction} className="mt-3">
                     <input type="hidden" name="id" value={l.item.id} />
                     <button className="text-xs text-ink-dim hover:text-bad">Remove</button>

@@ -103,15 +103,38 @@ export function PlaceOrderForm({
   methods,
   total,
   servers = [],
+  transfers = [],
 }: {
   methods: { module: string; name: string }[];
   total: string;
   /** VPS / RDP / dedicated items that need a root password */
   servers?: { id: string; title: string; hostname: string }[];
+  /** domain transfers that need the EPP code */
+  transfers?: { id: string; domain: string }[];
 }) {
   const [state, action, pending] = useActionState(placeOrderAction, null);
   return (
     <form action={action} className="space-y-5">
+      {transfers.length ? (
+        <fieldset className="space-y-3">
+          <legend className="mb-3 text-sm font-semibold text-heading">Domain transfer</legend>
+          {transfers.map((t) => (
+            <label key={t.id} className="block rounded-xl border border-line bg-surface-2 p-4 text-sm">
+              <span className="block font-semibold text-heading">EPP / transfer code for {t.domain}</span>
+              <input
+                name={`epp_${t.id}`}
+                required
+                minLength={4}
+                maxLength={64}
+                autoComplete="off"
+                spellCheck={false}
+                className={`${inputCls} mt-2 !py-2 font-mono text-sm`}
+              />
+              <span className="mt-2 block text-xs text-ink-dim">Get it from your current registrar and unlock the domain there before ordering.</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       {servers.length ? (
         <fieldset className="space-y-3">
           <legend className="mb-3 text-sm font-semibold text-heading">Server access</legend>

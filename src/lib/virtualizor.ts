@@ -153,7 +153,12 @@ export interface OsTemplate {
 /** "ubuntu-22.04-x86_64" -> "Ubuntu 22.04 (64-bit)" */
 function osLabel(name: string): string {
   const bits = /x86_64|amd64|64bit/i.test(name) ? " (64-bit)" : /i386|x86(?!_64)|32bit/i.test(name) ? " (32-bit)" : "";
+  // Windows templates: "windows-2022-scsi-virtio" -> "Windows Server 2022", "windows-10ltsc-x86_64" -> "Windows 10 LTSC"
+  const win = /^windows[-_](\d{4})(?:[-_]|$)/i.exec(name);
+  if (win) return `Windows Server ${win[1]}`;
   const core = name
+    .replace(/[-_](scsi|virtio|ide)\b/gi, "")
+    .replace(/(\d)ltsc/i, "$1 LTSC")
     .replace(/[-_.]?(x86_64|amd64|i386|x86|64bit|32bit)$/i, "")
     .split(/[-_]+/)
     .filter(Boolean)

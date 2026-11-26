@@ -30,13 +30,13 @@ function write(key: string, value: string) {
 export function ThemeSwitcher() {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState("midnight");
-  const [cursor, setCursor] = useState(true);
+  const [cursor, setCursor] = useState(false);
   const [fx, setFx] = useState(true);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setTheme(read("chv-theme", "midnight"));
-    setCursor(read("chv-cursor", "on") !== "off");
+    setCursor(read("chv-cursor", "off") === "on");
     setFx(read("chv-fx", "on") !== "off");
   }, []);
 

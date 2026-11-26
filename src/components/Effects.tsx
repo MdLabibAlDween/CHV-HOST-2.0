@@ -8,9 +8,10 @@ const TEXT_FIELD = "input:not([type='checkbox']):not([type='radio']):not([type='
 
 function prefs() {
   try {
-    return { cursor: localStorage.getItem("chv-cursor") !== "off", fx: localStorage.getItem("chv-fx") !== "off" };
+    // the custom cursor is off unless the visitor turns it on in the settings panel
+    return { cursor: localStorage.getItem("chv-cursor") === "on", fx: localStorage.getItem("chv-fx") !== "off" };
   } catch {
-    return { cursor: true, fx: true };
+    return { cursor: false, fx: true };
   }
 }
 

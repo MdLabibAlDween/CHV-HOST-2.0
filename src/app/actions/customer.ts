@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { backend, BackendError } from "@/lib/backend";
-import { clearCart, DOMAIN_RE, HOSTNAME_RE, priceCart, readCart, writeCart } from "@/lib/cart";
+import { clearCart, DOMAIN_RE, HOSTNAME_RE, newId, priceCart, readCart, writeCart } from "@/lib/cart";
 import { getCatalog } from "@/lib/catalog";
 import { isServerProduct } from "@/lib/types";
 import { osTemplates } from "@/lib/virtualizor";
@@ -100,8 +100,53 @@ export async function logoutAction() {
 
 export async function removeCartItemAction(form: FormData) {
   const cart = await readCart();
-  cart.items = cart.items.filter((i) => i.id !== field(form, "id"));
+  const id = field(form, "id");
+  // a domain added for a hosting plan goes with it
+  cart.items = cart.items.filter((i) => i.id !== id && !(i.kind === "domain" && i.for === id));
   await writeCart(cart);
+}
+
+/**
+ * Domain for a hosting plan, three ways: register a new one, transfer one in (EPP code at
+ * checkout), or use a domain the customer already owns elsewhere (nothing to buy).
+ */
+export async function chooseHostingDomainAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const mode = field(form, "mode");
+  if (!["register", "transfer", "existing"].includes(mode)) return { error: "Choose how you want to use a domain." };
+  const domain = field(form, "domain").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+  if (!DOMAIN_RE.test(domain)) return { error: "Enter a valid domain like yourname.com" };
+
+  const cart = await readCart();
+  const item = cart.items.find((i) => i.id === field(form, "id"));
+  if (item?.kind !== "product") return { error: "This plan is no longer in your cart." };
+
+  if (mode !== "existing") {
+    const tld = domain.slice(domain.indexOf("."));
+    const price = await backend().tldPrice(tld, cart.currency || "BDT", mode as "register" | "transfer");
+    if (price === null) return { error: `We don't ${mode === "transfer" ? "accept transfers for" : "sell"} ${tld} domains yet. Choose "I already have a domain" or contact us.` };
+  }
+
+  // replace whatever domain was picked for this plan before
+  cart.items = cart.items.filter((i) => !(i.kind === "domain" && (i.for === item.id || i.domain === domain)));
+  item.domain = domain;
+  if (mode !== "existing") {
+    if (cart.items.length >= 20) return { error: "Your cart is full." };
+    cart.items.push({ id: newId(), kind: "domain", domain, type: mode as "register" | "transfer", years: 1, for: item.id });
+  }
+  await writeCart(cart);
+  revalidatePath("/cart");
+  return { ok: mode === "register" ? `${domain} added to your order.` : mode === "transfer" ? `Transfer of ${domain} added. We ask for the EPP code at checkout.` : `${domain} will be used for this plan.` };
+}
+
+/** Removes the domain chosen for a hosting plan (and a domain bought for it). */
+export async function clearHostingDomainAction(form: FormData) {
+  const cart = await readCart();
+  const item = cart.items.find((i) => i.id === field(form, "id"));
+  if (item?.kind !== "product") return;
+  cart.items = cart.items.filter((i) => !(i.kind === "domain" && i.for === item.id));
+  item.domain = undefined;
+  await writeCart(cart);
+  revalidatePath("/cart");
 }
 
 export async function setCartDomainAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -210,6 +255,15 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
     rootPasswords.set(l.item.id, pw);
   }
 
+  // domain transfers: the EPP / auth code is typed at checkout, never stored in the cart
+  const eppCodes = new Map<string, string>();
+  for (const l of priced.lines) {
+    if (l.item.kind !== "domain" || l.item.type !== "transfer") continue;
+    const code = String(form.get(`epp_${l.item.id}`) ?? "").trim();
+    if (code.length < 4 || code.length > 64 || /\s/.test(code)) return { error: `${l.title}: enter the EPP (transfer) code from your current registrar.` };
+    eppCodes.set(l.item.id, code);
+  }
+
   const b = backend();
   const methods = await b.paymentMethods();
   const paymentMethod = field(form, "payment");
@@ -244,7 +298,9 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
             ]
           : [],
       ),
-      domains: priced.cart.items.flatMap((i) => (i.kind === "domain" ? [{ domain: i.domain, type: i.type, years: i.years }] : [])),
+      domains: priced.cart.items.flatMap((i) =>
+        i.kind === "domain" ? [{ domain: i.domain, type: i.type, years: i.years, eppcode: eppCodes.get(i.id) }] : [],
+      ),
     });
   } catch (e) {
     return { error: friendly(e, "placeOrder") };

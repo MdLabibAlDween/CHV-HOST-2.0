@@ -33,6 +33,8 @@ const domainItem = z.object({
   domain: z.string().max(253),
   type: z.enum(["register", "transfer"]),
   years: z.number().int().min(1).max(10),
+  /** id of the hosting item this domain was added for (removed together with it) */
+  for: z.string().max(12).optional(),
 });
 const cartSchema = z.object({
   currency: z.string().max(5),
@@ -144,11 +146,12 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
       });
     } else {
       const tld = item.domain.slice(item.domain.indexOf("."));
-      const price = await backend().tldPrice(tld, currency.code);
+      // transfers have their own price in WHMCS (usually 1 year of renewal included)
+      const price = await backend().tldPrice(tld, currency.code, item.type);
       lines.push({
         item,
         title: item.domain,
-        detail: `Domain ${item.type === "transfer" ? "transfer" : "registration"} · ${item.years} year${item.years > 1 ? "s" : ""}`,
+        detail: `Domain ${item.type === "transfer" ? "transfer (EPP code asked at checkout)" : "registration"} · ${item.years} year${item.years > 1 ? "s" : ""}`,
         price: price === null ? null : price * item.years,
         setup: 0,
         wantsDomain: false,

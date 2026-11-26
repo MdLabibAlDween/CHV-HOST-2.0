@@ -239,6 +239,10 @@ export const demoBackend: Backend = {
   async tldPrice() {
     return null;
   },
+
+  async tldPriceList() {
+    return [];
+  },
 };
 
 /** Demo only: mark an invoice paid and activate its services. */

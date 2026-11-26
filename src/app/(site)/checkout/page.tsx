@@ -49,6 +49,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
                   methods={methods}
                   total={total}
                   servers={lines.flatMap((l) => (l.server ? [{ id: l.item.id, title: l.title, hostname: l.server.hostname }] : []))}
+                  transfers={lines.flatMap((l) => (l.item.kind === "domain" && l.item.type === "transfer" ? [{ id: l.item.id, domain: l.item.domain }] : []))}
                 />
               ) : (
                 <p className="text-sm text-bad">No payment methods are available right now. Please contact support.</p>

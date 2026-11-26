@@ -479,18 +479,26 @@ export const whmcsBackend: Backend = {
     }
   },
 
-  async tldPrice(tld, currencyCode) {
+  async tldPrice(tld, currencyCode, type = "register") {
+    const row = (await this.tldPriceList(currencyCode)).find((t) => t.tld === tld.replace(/^\./, "").toLowerCase());
+    return row ? row[type] : null;
+  },
+
+  async tldPriceList(currencyCode) {
     const currencyid = await currencyIdFor(currencyCode);
     try {
-      const r = await whmcs<{ pricing?: Record<string, { register?: Record<string, string> }> }>(
+      const r = await whmcs<{ pricing?: Record<string, Partial<Record<"register" | "transfer" | "renew", Record<string, string>>>> }>(
         "GetTLDPricing",
         { currencyid },
         { revalidate: 3600, tags: ["catalog"] },
       );
-      const p = r.pricing?.[tld.replace(/^\./, "")]?.register?.["1"];
-      return p !== undefined && Number(p) >= 0 ? Number(p) : null;
+      const one = (v?: Record<string, string>) => {
+        const n = Number(v?.["1"]);
+        return v?.["1"] !== undefined && Number.isFinite(n) && n >= 0 ? n : null;
+      };
+      return Object.entries(r.pricing ?? {}).map(([tld, p]) => ({ tld, register: one(p.register), transfer: one(p.transfer), renew: one(p.renew) }));
     } catch {
-      return null;
+      return [];
     }
   },
 };

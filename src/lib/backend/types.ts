@@ -159,6 +159,13 @@ export interface ProfileUpdate {
   postcode: string;
 }
 
+export interface TldPrice {
+  tld: string;
+  register: number | null;
+  transfer: number | null;
+  renew: number | null;
+}
+
 export interface Department {
   id: number;
   name: string;
@@ -191,7 +198,10 @@ export interface Backend {
   updateProfile(clientId: number, input: ProfileUpdate): Promise<void>;
   /** starts the billing system's password reset email; silent when the email is unknown */
   resetPassword(email: string): Promise<void>;
-  tldPrice(tld: string, currencyCode: string): Promise<number | null>;
+  /** 1-year price for registering (default) or transferring a domain with this extension; null when not sold */
+  tldPrice(tld: string, currencyCode: string, type?: "register" | "transfer"): Promise<number | null>;
+  /** every extension WHMCS sells, with 1-year register, transfer and renew prices */
+  tldPriceList(currencyCode: string): Promise<TldPrice[]>;
 }
 
 export class BackendError extends Error {
