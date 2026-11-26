@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { setServerSetupAction } from "@/app/actions/customer";
 import { inputCls } from "@/lib/ui-classes";
 
@@ -32,7 +32,14 @@ export function ServerSetup({
   for (const t of templates) groups.set(t.distro, [...(groups.get(t.distro) ?? []), t]);
 
   return (
-    <form action={action} className="mt-4 rounded-xl border border-line bg-page/40 p-4">
+    <form
+      // React resets a form after its action runs, which blanks the OS menu: submit by hand instead
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="mt-4 rounded-xl border border-line bg-page/40 p-4">
       <input type="hidden" name="id" value={id} />
       <p className="mb-3 text-sm font-semibold text-heading">Server setup</p>
       <div className="grid gap-3 sm:grid-cols-2">

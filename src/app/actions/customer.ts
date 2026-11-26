@@ -195,6 +195,8 @@ export async function setServerSetupAction(_prev: FormState, form: FormData): Pr
   item.hostname = hostname;
   item.fields = fields;
   await writeCart(cart);
+  // refresh the cart so its "choose an operating system" notice and checkout button update
+  revalidatePath("/cart");
   return { ok: "Saved" };
 }
 
