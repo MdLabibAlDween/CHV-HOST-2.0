@@ -1,8 +1,9 @@
 import { requireAdmin } from "@/lib/admin-auth";
 import { getContent } from "@/lib/content";
-import { Card, Notice, PageHead, field } from "../../../ui";
+import { Card, Notice, PageHead } from "../../../ui";
 import { saveSectionAction } from "../../../actions";
 import { ContentTabs } from "../shared";
+import { LegalEditor } from "./LegalEditor";
 
 const PAGES = [
   { key: "terms", title: "Terms of service", path: "/terms" },
@@ -51,7 +52,7 @@ export default async function LegalContent({ searchParams }: { searchParams: Pro
               </a>
             </span>
           </div>
-          <textarea name={`legal.${active.key}`} defaultValue={text} rows={24} className={`${field} font-mono leading-relaxed`} />
+          <LegalEditor key={active.key} name={`legal.${active.key}`} value={text} />
           <div className="mt-4 grid gap-2 rounded-xl border border-white/10 bg-page/40 p-4 text-xs text-ink-dim sm:grid-cols-3">
             <p>
               <span className="font-mono text-ink"># Heading</span> starts a section heading
