@@ -18,12 +18,12 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 /* ---------- infrastructure and network ---------- */
 
 const SPECS = [
-  ["NVMe SSD storage", "Every hosting plan runs on NVMe drives."],
-  ["LiteSpeed + LSCache", "Faster PHP and WordPress than Apache."],
-  ["CloudLinux isolation", "Your site's resources are kept separate from neighbours."],
-  ["cPanel / WHM", "The control panel you already know."],
-  ["DDoS protection", "Attack traffic is filtered before it reaches your site."],
-  ["Daily backups", "Files and databases, restorable from cPanel."],
+  ["NVMe SSD storage", "Every VPS runs on NVMe drives."],
+  ["KVM virtualization", "Dedicated CPU, RAM and disk for each server."],
+  ["Full root access", "Root on Linux, Administrator on Windows."],
+  ["Your control panel", "Start, stop, restart and reinstall any time."],
+  ["DDoS protection", "Attack traffic is filtered before it reaches your server."],
+  ["Linux or Windows", "Pick the operating system when you order."],
 ];
 
 /** Abstract diagram of how traffic reaches a site: BDIX for local visitors, an uplink for the rest. */

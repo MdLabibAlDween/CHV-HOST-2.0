@@ -53,6 +53,10 @@ export interface Review {
   approved: boolean;
 }
 
+/** FAQ categories about products the site no longer sells: kept in the admin, hidden on the public site */
+export const RETIRED_FAQ_CATEGORIES = ["General hosting", "BDIX hosting"];
+export const publicFaq = <T extends { category: string }>(items: T[]) => items.filter((f) => !RETIRED_FAQ_CATEGORIES.includes(f.category));
+
 export const FAQ_CATEGORIES = [
   "General hosting",
   "Payments and billing",
@@ -98,10 +102,10 @@ export const defaultContent: SiteContent = {
       {
         id: "web",
         tab: "Web Hosting",
-        eyebrow: "Cheap Hosting And VPS · 24/7 support",
+        eyebrow: "BDIX VPS · Linux & Windows · 24/7 support",
         title: "Build faster.|Host smarter.",
-        text: "Reliable, fast hosting and VPS in Bangladesh, powered by NVMe storage, LiteSpeed servers and friendly local support, at prices that make sense.",
-        bullets: ["Free SSL", "Daily backups", "7-day money-back"],
+        text: "Fast Linux and Windows VPS on the BDIX network with NVMe storage, full root access and friendly local support. Your server is ready minutes after payment.",
+        bullets: ["Full root access", "Ready in minutes", "Pay in Taka"],
         cta: "View plans",
         href: "/pricing",
         page: "web-hosting",
@@ -162,7 +166,7 @@ export const defaultContent: SiteContent = {
   migration: { enabled: true, eligible: "BDIX hosting and WordPress hosting plans" },
   faq: [
     { category: "Payments and billing", home: true, q: "Which payment methods can I use?", a: "bKash, Nagad, Rocket and Visa or Mastercard cards, paid securely through ZiniPay. Prices are in Taka (BDT)." },
-    { category: "Refunds and migration", home: true, q: "Is there a money-back guarantee?", a: "Yes. Shared and reseller hosting come with a 7-day money-back guarantee. VPS orders can be refunded pro-rata within the first 3 days." },
+    { category: "Refunds and migration", home: true, q: "Is there a money-back guarantee?", a: "VPS orders can be refunded pro-rata within the first 3 days. Open a support ticket from your account to request it." },
     { category: "BDIX hosting", home: true, q: "What is BDIX hosting and do I need it?", a: "BDIX is Bangladesh's local internet exchange. If most of your visitors are in Bangladesh, BDIX hosting keeps their traffic inside the country for lower latency. An international uplink serves everyone else." },
     { category: "Payments and billing", home: true, q: "Are there any setup fees?", a: "Any setup fee is shown on the plan and in your cart before you order. Most plans have none." },
     { category: "General hosting", home: true, q: "Which control panel do you use?", a: "Shared, WordPress, Turbo and BDIX hosting use cPanel with the LiteSpeed web server. Reseller plans include WHM." },
@@ -196,12 +200,34 @@ function merge<T>(base: T, over: unknown): T {
   return out as T;
 }
 
+/**
+ * The site now sells VPS (and domains) only. Saved content that is still the old hosting
+ * default wording is switched to the new default; anything the admin wrote stays as is.
+ */
+const OLD_COPY: [string, string][] = [
+  ["Cheap Hosting And VPS · 24/7 support", "BDIX VPS · Linux & Windows · 24/7 support"],
+  ["Reliable, fast hosting and VPS in Bangladesh, powered by NVMe storage, LiteSpeed servers and friendly local support, at prices that make sense.", "Fast Linux and Windows VPS on the BDIX network with NVMe storage, full root access and friendly local support. Your server is ready minutes after payment."],
+  ["Yes. Shared and reseller hosting come with a 7-day money-back guarantee. VPS orders can be refunded pro-rata within the first 3 days.", "VPS orders can be refunded pro-rata within the first 3 days. Open a support ticket from your account to request it."],
+];
+const OLD_BULLETS = "Free SSL|Daily backups|7-day money-back";
+
+function retireHostingCopy(c: SiteContent): SiteContent {
+  const swap = (v: string) => OLD_COPY.find(([old]) => old === v)?.[1] ?? v;
+  const slides = c.hero.slides.map((sl) => ({
+    ...sl,
+    eyebrow: swap(sl.eyebrow),
+    text: swap(sl.text),
+    bullets: sl.bullets.join("|") === OLD_BULLETS ? ["Full root access", "Ready in minutes", "Pay in Taka"] : sl.bullets,
+  }));
+  return { ...c, hero: { ...c.hero, slides }, faq: c.faq.map((q) => ({ ...q, a: swap(q.a) })) };
+}
+
 export async function getContent(): Promise<SiteContent> {
   try {
     const raw = await fs.readFile(CONTENT_FILE, "utf8");
     // Plans are managed in WHMCS: the page <-> product group map and product details
     // always come from code + WHMCS, never from an old saved admin setting.
-    return { ...merge(defaultContent, JSON.parse(raw)), groupMap: seedGroupMap, products: {} };
+    return retireHostingCopy({ ...merge(defaultContent, JSON.parse(raw)), groupMap: seedGroupMap, products: {} });
   } catch {
     return defaultContent;
   }

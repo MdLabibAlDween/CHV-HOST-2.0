@@ -27,7 +27,7 @@ export default async function PricingPage() {
             Every plan, <span className="grad-text">one page</span>
           </h1>
           <p className="animate-fade-up mx-auto mt-5 max-w-2xl text-base text-ink-dim sm:text-lg" style={{ animationDelay: "160ms" }}>
-            Prices come straight from our billing system. No setup fees unless shown, and a 7-day money-back guarantee on shared and reseller hosting.
+            Prices come straight from our billing system. No setup fees unless shown, and your VPS is created automatically once the invoice is paid.
           </p>
           <nav className="animate-fade-up mt-8 flex flex-wrap justify-center gap-2" aria-label="Jump to" style={{ animationDelay: "240ms" }}>
             {sections.map(({ service }) => (

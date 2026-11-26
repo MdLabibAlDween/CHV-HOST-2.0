@@ -2,6 +2,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getCatalog } from "./catalog";
+import { SERVICES } from "./services";
+import { seedGroupMap } from "./seed-catalog";
 import { backend } from "./backend";
 import { CYCLES, CYCLE_LABEL, isServerProduct, type Currency, type Cycle } from "./types";
 
@@ -73,6 +75,9 @@ export async function clearCart() {
   jar.delete(CART_COUNT_COOKIE);
 }
 
+/** WHMCS product groups the website sells (from the service pages) */
+const SOLD_GIDS = SERVICES.flatMap((s) => seedGroupMap[s.slug] ?? []);
+
 /** "OS" reads better as "Operating system" for customers */
 export const fieldLabel = (name: string) => (/^os$/i.test(name.trim()) ? "Operating system" : name);
 
@@ -109,7 +114,8 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
   const lines: PricedLine[] = [];
   for (const item of cart.items) {
     if (item.kind === "product") {
-      const p = catalog.products.find((x) => x.pid === item.pid);
+      // only products from the families the site sells (the three VPS types); old hosting links get refused
+      const p = catalog.products.find((x) => x.pid === item.pid && SOLD_GIDS.includes(x.gid));
       const price = p?.pricing[currency.code]?.[item.cycle as Cycle];
       const allFields = (p?.fields ?? []).map((fd) => ({ ...fd, value: (item.fields?.[String(fd.id)] ?? "").trim() }));
       const isServer = p ? isServerProduct(p) : false;
