@@ -56,7 +56,7 @@ export default async function LegalContent({ searchParams }: { searchParams: Pro
             <p>
               <span className="font-mono text-ink"># Heading</span> starts a section heading
             </p>
-            <p>A blank line starts a new paragraph</p>
+            <p>Each line is its own paragraph, so pasted text keeps its line breaks</p>
             <p>An empty page shows &quot;This page is being updated&quot; with your contact details</p>
           </div>
         </Card>

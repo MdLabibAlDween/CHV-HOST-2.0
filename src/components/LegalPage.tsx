@@ -7,10 +7,22 @@ const PAGES = [
   ["/refund-policy", "Refund policy"],
 ] as const;
 
+// Unicode line/paragraph separators and hard spaces, built from code points so no raw separator sits in the source
+const LINE_SEPARATORS = new RegExp("[" + [0x2028, 0x2029, 0x85, 0x0b, 0x0c].map((c) => String.fromCharCode(c)).join("") + "]", "g");
+const HARD_SPACES = new RegExp("[" + String.fromCharCode(0xa0, 0x202f) + "]", "g");
+
 export async function LegalPage({ title, field }: { title: string; field: "terms" | "privacy" | "refund" }) {
   const content = await getContent();
   const text = content.legal[field].trim();
-  const blocks = text ? text.split(/\n\s*\n/) : [];
+  // Text pasted from Word, Google Docs or a PDF often has single line breaks (or Unicode line
+  // separators) between paragraphs: every line is its own paragraph, lines starting with # are headings.
+  const blocks = text
+    .replace(/\r\n?/g, "\n")
+    .replace(LINE_SEPARATORS, "\n")
+    .replace(HARD_SPACES, " ")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const headings = blocks.filter((b) => b.startsWith("#")).map((b) => b.replace(/^#+\s*/, ""));
   const anchor = (h: string) => h.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -53,7 +65,7 @@ export async function LegalPage({ title, field }: { title: string; field: "terms
                     </h2>
                   );
                 }
-                return <p key={i} className="whitespace-pre-line text-ink-dim">{b}</p>;
+                return <p key={i} className="text-ink-dim">{b}</p>;
               })}
             </div>
           ) : (
