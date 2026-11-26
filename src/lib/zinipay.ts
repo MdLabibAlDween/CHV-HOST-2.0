@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "./error-log";
 
 /**
  * ZiniPay gateway client (bKash, Nagad, Rocket, cards). Server only: the API key
@@ -65,7 +66,8 @@ export async function zinipayCreate(p: {
     webhook_url: p.webhookUrl,
   });
   if (!ok || json.status !== true || typeof json.payment_url !== "string") {
-    console.error("ZiniPay create failed", json.message ?? "");
+    // ZiniPay's own reason (e.g. "Domain mismatch") goes to the admin error card
+    void logError("pay", "payment could not start", `ZiniPay: ${String(json.message ?? "no answer")}`);
     return null;
   }
   const paymentUrl = json.payment_url;
@@ -76,7 +78,10 @@ export async function zinipayCreate(p: {
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" || !/(^|\.)zinipay\.com$/i.test(url.hostname)) return null;
+  if (url.protocol !== "https:" || !/(^|\.)zinipay\.com$/i.test(url.hostname)) {
+    void logError("pay", "payment could not start", `ZiniPay sent a payment link outside zinipay.com (${url.hostname}); refused`);
+    return null;
+  }
   const invoiceId = (typeof json.invoice_id === "string" && json.invoice_id) || url.pathname.split("/").filter(Boolean).pop() || "";
   if (!invoiceId) return null;
   return { invoiceId, paymentUrl };
