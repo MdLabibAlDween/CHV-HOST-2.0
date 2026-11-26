@@ -1,4 +1,5 @@
 import "server-only";
+import type { ServiceOverride } from "./services";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { seedGroupMap } from "./seed-catalog";
@@ -90,6 +91,10 @@ export interface SiteContent {
   whmcsRedirect: boolean;
   /** legal pages, plain text; blank lines separate paragraphs, lines starting with # are headings */
   legal: { terms: string; privacy: string; refund: string };
+  /** per service page (by slug): text that replaces the built-in copy; empty fields keep the default */
+  services: Record<string, ServiceOverride>;
+  /** editable headings on the home page */
+  homeText: { plansTitle: string; plansSub: string; ctaTitle: string; ctaText: string };
 }
 
 export const defaultContent: SiteContent = {
@@ -175,6 +180,13 @@ export const defaultContent: SiteContent = {
   // hidden in WHMCS: 9 Wordpress Corporate, 13 BusinessResell (replaced by the 2026-11 price list), 23 Bdix Vps/Rdp Custom and 34 Proxy IP (price on request)
   hiddenPids: [9, 13, 23, 34],
   whmcsRedirect: true,
+  services: {},
+  homeText: {
+    plansTitle: "Plans built for every budget",
+    plansSub: "Hosting, VPS, RDP, servers and licenses, live from our billing system. Pay in Taka and we set it up automatically.",
+    ctaTitle: "Ready to launch your website?",
+    ctaText: "Pick a plan in minutes, pay with bKash, Nagad, Rocket or card, and we set everything up automatically.",
+  },
   legal: {
     terms: "",
     privacy: "",

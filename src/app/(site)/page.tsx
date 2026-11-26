@@ -9,7 +9,7 @@ import { Reveal } from "@/components/fx";
 import { getContent } from "@/lib/content";
 import { getCatalog } from "@/lib/catalog";
 import type { Catalog } from "@/lib/types";
-import { SERVICES } from "@/lib/services";
+import { servicesWith } from "@/lib/services";
 
 export const revalidate = 900;
 
@@ -35,6 +35,8 @@ function CheckCircle() {
 
 export default async function Home() {
   const [content, catalog] = await Promise.all([getContent(), getCatalog()]);
+  // service titles and short lines as edited in the admin
+  const SERVICES = servicesWith(content.services);
   const hero = content.hero.slides[0];
   const [headline, highlight] = hero.title.split("|");
   const allHostingGids = SERVICES.filter((s) => s.menu === "Hosting").flatMap((s) => content.groupMap[s.slug] ?? []);
@@ -137,7 +139,7 @@ export default async function Home() {
       {/* ───────── PLANS ───────── */}
       <section id="plans" className="scroll-mt-28 border-t border-white/10 bg-white/[0.02] py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionTitle eyebrow="Plans" title="Plans built for every budget" sub="Hosting, VPS, RDP, servers and licenses, live from our billing system. Pay in Taka and we set it up automatically." />
+          <SectionTitle eyebrow="Plans" title={content.homeText.plansTitle} sub={content.homeText.plansSub} />
           <div className="mt-12">
             <PlanTabs groups={groups} currencies={catalog.currencies} phone={content.contact.phone} />
           </div>
@@ -213,7 +215,7 @@ export default async function Home() {
         </Reveal>
       </section>
 
-      <CtaBand phone={content.contact.phone} title="Ready to launch your website?" text="Pick a plan in minutes, pay with bKash, Nagad, Rocket or card, and we set everything up automatically." />
+      <CtaBand phone={content.contact.phone} title={content.homeText.ctaTitle} text={content.homeText.ctaText} />
     </>
   );
 }

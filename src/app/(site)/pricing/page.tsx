@@ -4,14 +4,14 @@ import { PlanGrid } from "@/components/PlanGrid";
 import { CtaBand } from "@/components/CtaBand";
 import { getCatalog } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
-import { SERVICES } from "@/lib/services";
+import { servicesWith } from "@/lib/services";
 
 export const revalidate = 900;
 export const metadata: Metadata = { title: "Pricing", description: "Every CHV Host plan in one place, priced live from our billing system." };
 
 export default async function PricingPage() {
   const [catalog, content] = await Promise.all([getCatalog(), getContent()]);
-  const sections = SERVICES.map((s) => ({
+  const sections = servicesWith(content.services).map((s) => ({
     service: s,
     products: catalog.products.filter((p) => (content.groupMap[s.slug] ?? []).includes(p.gid)),
   })).filter((x) => x.products.length);

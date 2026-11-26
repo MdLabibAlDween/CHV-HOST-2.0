@@ -5,7 +5,7 @@ import { PlanGrid } from "@/components/PlanGrid";
 import { CtaBand } from "@/components/CtaBand";
 import { getProductsForPage } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
-import { SERVICES, serviceBySlug } from "@/lib/services";
+import { SERVICES, servicesWith } from "@/lib/services";
 
 export const revalidate = 900;
 // unknown slugs get notFound() below; dynamicParams = false broke every service page (404) after revalidatePath("/", "layout")
@@ -15,15 +15,19 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const s = serviceBySlug((await params).slug);
+  const [{ slug }, content] = await Promise.all([params, getContent()]);
+  const s = servicesWith(content.services).find((x) => x.slug === slug);
   return s ? { title: s.title, description: s.intro } : {};
 }
 
 export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
-  const service = serviceBySlug((await params).slug);
+  const [{ slug }, content] = await Promise.all([params, getContent()]);
+  // texts as edited in the admin (Content, Service pages); empty fields keep the built-in copy
+  const all = servicesWith(content.services);
+  const service = all.find((x) => x.slug === slug);
   if (!service) notFound();
-  const [{ catalog, products }, content] = await Promise.all([getProductsForPage(service.slug), getContent()]);
-  const related = SERVICES.filter((s) => s.menu === service.menu && s.slug !== service.slug).slice(0, 3);
+  const { catalog, products } = await getProductsForPage(service.slug);
+  const related = all.filter((s) => s.menu === service.menu && s.slug !== service.slug).slice(0, 3);
 
   return (
     <>

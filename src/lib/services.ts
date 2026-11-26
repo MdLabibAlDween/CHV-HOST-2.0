@@ -115,3 +115,28 @@ export const SERVICES: ServicePage[] = [
 ];
 
 export const serviceBySlug = (slug: string) => SERVICES.find((s) => s.slug === slug);
+
+/** Text an admin can change per service page (admin: Content, Service pages). */
+export interface ServiceOverride {
+  title?: string;
+  short?: string;
+  headline?: string;
+  intro?: string;
+  points?: string[];
+}
+
+/** The service list with the admin's text applied; anything left empty keeps the built-in copy. */
+export function servicesWith(overrides: Record<string, ServiceOverride> = {}): ServicePage[] {
+  return SERVICES.map((s) => {
+    const o = overrides[s.slug] ?? {};
+    const points = (o.points ?? []).map((p) => p.trim()).filter(Boolean);
+    return {
+      ...s,
+      title: o.title?.trim() || s.title,
+      short: o.short?.trim() || s.short,
+      headline: o.headline?.trim() || s.headline,
+      intro: o.intro?.trim() || s.intro,
+      points: points.length ? points : s.points,
+    };
+  });
+}

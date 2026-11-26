@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SERVICES } from "@/lib/services";
+import { SERVICES, type ServicePage } from "@/lib/services";
 import { BrandLogo } from "./LogoMark";
 import { HeaderAccount } from "./HeaderAccount";
 import { MobileDrawer } from "./MobileDrawer";
@@ -31,7 +31,14 @@ function MenuIcon({ d }: { d: string }) {
   );
 }
 
-export function Header({ announcement }: { announcement?: { text: string; href: string } | null }) {
+export function Header({
+  announcement,
+  services = SERVICES,
+}: {
+  announcement?: { text: string; href: string } | null;
+  /** service list with the admin's titles applied */
+  services?: ServicePage[];
+}) {
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
       {announcement?.text ? (
@@ -48,7 +55,7 @@ export function Header({ announcement }: { announcement?: { text: string; href: 
             <MobileDrawer
               groups={MENUS.map((m) => ({
                 title: m,
-                links: SERVICES.filter((s) => s.menu === m).map((s) => ({ href: `/${s.slug}`, title: s.title, short: s.short })),
+                links: services.filter((s) => s.menu === m).map((s) => ({ href: `/${s.slug}`, title: s.title, short: s.short })),
               }))}
             />
             <Link href="/" aria-label="CHV Host home" className="flex shrink-0 items-center gap-2">
@@ -62,7 +69,7 @@ export function Header({ announcement }: { announcement?: { text: string; href: 
           <ul className="hidden items-center gap-1 lg:flex">
             {MENUS.map((menu) => (
               <li key={menu} className="group/menu relative">
-                <MenuTrigger paths={SERVICES.filter((s) => s.menu === menu).map((s) => `/${s.slug}`)}>
+                <MenuTrigger paths={services.filter((s) => s.menu === menu).map((s) => `/${s.slug}`)}>
                   {menu}
                   <svg viewBox="0 0 12 12" className="h-3 w-3 transition-transform duration-300 group-hover/menu:rotate-180 group-focus-within/menu:rotate-180" aria-hidden>
                     <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -73,7 +80,7 @@ export function Header({ announcement }: { announcement?: { text: string; href: 
                 <div className="invisible absolute top-full left-1/2 w-[23rem] -translate-x-1/2 pt-3 opacity-0 transition-all duration-200 ease-out group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100">
                   <div className="origin-top translate-y-2 scale-[0.97] rounded-2xl border border-white/12 bg-[#111a2c] p-2.5 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] transition-transform duration-300 ease-out group-focus-within/menu:translate-y-0 group-focus-within/menu:scale-100 group-hover/menu:translate-y-0 group-hover/menu:scale-100">
                     <p className="px-3 pt-2 pb-2 text-[11px] font-semibold tracking-[0.18em] text-ink-dim uppercase">{menu}</p>
-                    {SERVICES.filter((s) => s.menu === menu).map((s, i) => (
+                    {services.filter((s) => s.menu === menu).map((s, i) => (
                       <Link
                         key={s.slug}
                         href={`/${s.slug}`}
