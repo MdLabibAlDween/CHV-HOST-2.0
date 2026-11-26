@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { getCatalog } from "./catalog";
 import { backend } from "./backend";
-import { CYCLES, CYCLE_LABEL, type Currency, type Cycle } from "./types";
+import { CYCLES, CYCLE_LABEL, isServerProduct, type Currency, type Cycle } from "./types";
 
 /**
  * The cart lives in a cookie but only holds ids; every price is recalculated
@@ -21,7 +21,12 @@ const productItem = z.object({
   domain: z.string().max(253).optional(),
   /** WHMCS custom field id -> value (e.g. the OS the customer chose) */
   fields: z.record(z.string().regex(/^\d{1,6}$/), z.string().max(120)).optional(),
+  /** servers only: hostname the VPS is created with (the root password is asked at checkout, never stored) */
+  hostname: z.string().max(253).optional(),
 });
+
+/** server1, vps.example.com: letters, digits and hyphens per label, dots between labels */
+export const HOSTNAME_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 const domainItem = z.object({
   id: z.string().max(12),
   kind: z.literal("domain"),
@@ -79,8 +84,10 @@ export interface PricedLine {
   setup: number;
   /** true when this hosting plan should get a domain */
   wantsDomain: boolean;
-  /** custom fields WHMCS asks for on this product, with the customer's answers */
+  /** custom fields WHMCS asks for on this product, with the customer's answers (OS excluded for servers) */
   fields?: { id: number; name: string; required: boolean; value: string }[];
+  /** VPS / RDP / dedicated: set up with OS + hostname here and a root password at checkout */
+  server?: { hostname: string; osFieldId?: number; os: string; managed: boolean };
   error?: string;
 }
 
@@ -102,16 +109,24 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
     if (item.kind === "product") {
       const p = catalog.products.find((x) => x.pid === item.pid);
       const price = p?.pricing[currency.code]?.[item.cycle as Cycle];
-      const fields = (p?.fields ?? []).map((fd) => ({ ...fd, value: (item.fields?.[String(fd.id)] ?? "").trim() }));
+      const allFields = (p?.fields ?? []).map((fd) => ({ ...fd, value: (item.fields?.[String(fd.id)] ?? "").trim() }));
+      const isServer = p ? isServerProduct(p) : false;
+      const osField = isServer ? allFields.find((fd) => /^os$/i.test(fd.name.trim())) : undefined;
+      const fields = allFields.filter((fd) => fd !== osField);
+      const server = isServer
+        ? { hostname: item.hostname ?? "", osFieldId: osField?.id, os: osField?.value ?? "", managed: p?.module === "virtualizor" }
+        : undefined;
       const missing = fields.find((fd) => fd.required && !fd.value);
       lines.push({
         item,
         title: p?.name ?? `Product #${item.pid}`,
-        detail: `${CYCLE_LABEL[item.cycle as Cycle]} billing${item.domain ? ` · ${item.domain}` : ""}`,
+        detail: `${CYCLE_LABEL[item.cycle as Cycle]} billing${server?.hostname ? ` · ${server.hostname}` : !isServer && item.domain ? ` · ${item.domain}` : ""}`,
         price: price ? price.amount : null,
         setup: price?.setup ?? 0,
-        wantsDomain: true,
+        // servers get a hostname, not a domain
+        wantsDomain: !isServer,
         fields,
+        server,
         // a ৳0 plan would get a ৳0 invoice that WHMCS marks paid at once: never sell it online
         error: !p
           ? "This plan is no longer available."
@@ -119,7 +134,11 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
             ? "Not available for this billing cycle."
             : price.amount + (price.setup ?? 0) <= 0
               ? "This plan is priced on request. Please contact sales."
-              : missing
+              : server && server.osFieldId && !server.os
+                ? "Please choose an operating system below."
+                : server && !server.hostname
+                  ? "Please choose a hostname for your server below."
+                  : missing
                 ? `Please choose ${fieldLabel(missing.name).toLowerCase()} below.`
                 : undefined,
       });

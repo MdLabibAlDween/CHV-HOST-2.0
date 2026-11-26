@@ -45,7 +45,11 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
                 </form>
               </div>
               {methods.length ? (
-                <PlaceOrderForm methods={methods} total={total} />
+                <PlaceOrderForm
+                  methods={methods}
+                  total={total}
+                  servers={lines.flatMap((l) => (l.server ? [{ id: l.item.id, title: l.title, hostname: l.server.hostname }] : []))}
+                />
               ) : (
                 <p className="text-sm text-bad">No payment methods are available right now. Please contact support.</p>
               )}

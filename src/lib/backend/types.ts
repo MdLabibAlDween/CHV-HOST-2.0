@@ -41,6 +41,9 @@ export interface OrderLine {
   domain?: string;
   /** WHMCS custom field id -> value */
   customfields?: Record<number, string>;
+  /** servers (VPS/RDP/dedicated): hostname and root password */
+  hostname?: string;
+  rootpw?: string;
 }
 
 export interface DomainLine {
@@ -110,6 +113,10 @@ export interface Service {
   ip?: string;
   /** Virtualizor VPS id, from the service's "vpsid" custom field (set by the WHMCS Virtualizor module) */
   vpsid?: number;
+  /** extra IPs WHMCS assigned (VPS) */
+  assignedIps?: string[];
+  /** operating system chosen at order ("OS" custom field) */
+  os?: string;
 }
 
 export interface Domain {
@@ -172,6 +179,8 @@ export interface Backend {
   /** records a verified gateway payment against the invoice (WHMCS AddInvoicePayment) */
   addPayment(invoiceId: number, transactionId: string, amount: number, gateway: string): Promise<void>;
   services(clientId: number): Promise<Service[]>;
+  /** the service's login password (root password for servers); null when not the client's or none set */
+  servicePassword(clientId: number, serviceId: number): Promise<string | null>;
   domains(clientId: number): Promise<Domain[]>;
   tickets(clientId: number): Promise<Ticket[]>;
   departments(): Promise<Department[]>;

@@ -44,7 +44,14 @@ export interface Product {
   outOfStock?: boolean;
   /** WHMCS product custom fields the customer fills in when ordering (e.g. "OS") */
   fields?: ProductField[];
+  /** WHMCS product type: hostingaccount, reselleraccount, server, other */
+  type?: string;
+  /** WHMCS provisioning module, e.g. cpanel or virtualizor ("" = set up by hand) */
+  module?: string;
 }
+
+/** VPS, RDP and dedicated servers: hostname + root password instead of a domain. */
+export const isServerProduct = (p: Pick<Product, "type" | "module">) => p.type === "server" || p.module === "virtualizor";
 
 export interface ProductField {
   id: number;

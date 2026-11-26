@@ -175,6 +175,10 @@ export const demoBackend: Backend = {
     return (await load()).services.filter((x) => x.clientId === clientId);
   },
 
+  async servicePassword() {
+    return null;
+  },
+
   async domains() {
     return [];
   },

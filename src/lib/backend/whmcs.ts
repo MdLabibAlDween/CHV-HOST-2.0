@@ -210,9 +210,22 @@ export const whmcsBackend: Backend = {
     const client = await clientRaw(input.clientId);
     const clientCurrency = s(client.currency_code) || "BDT";
     if (clientCurrency !== input.currencyCode) {
-      throw new BackendError(
-        `Your billing account is set to ${clientCurrency}, but this site charges in ${input.currencyCode}. Please contact support to switch your account to ${input.currencyCode}.`,
-      );
+      // Older accounts were created in USD (the old WHMCS default). With nothing billed yet,
+      // switching to BDT is safe. With services or invoices it is not (a $5 renewal would
+      // become ৳5), so those wait for staff to convert them.
+      const [svc, inv, targetId] = await Promise.all([
+        whmcs<{ totalresults?: number | string }>("GetClientsProducts", { clientid: input.clientId, limitnum: 1 }),
+        whmcs<{ totalresults?: number | string }>("GetInvoices", { userid: input.clientId, limitnum: 1 }),
+        currencyIdFor(input.currencyCode),
+      ]);
+      if (!num(svc.totalresults) && !num(inv.totalresults) && targetId) {
+        await whmcs("UpdateClient", { clientid: input.clientId, currency: targetId });
+        console.warn(`Client ${input.clientId} switched ${clientCurrency} -> ${input.currencyCode} at checkout (no services or invoices)`);
+      } else {
+        throw new BackendError(
+          `Your billing account is set to ${clientCurrency}, but this site charges in ${input.currencyCode}. Please contact support to switch your account to ${input.currencyCode}.`,
+        );
+      }
     }
     const params: Record<string, string | number | undefined> = {
       clientid: input.clientId,
@@ -224,6 +237,9 @@ export const whmcsBackend: Backend = {
       params[`billingcycle[${i}]`] = p.cycle;
       if (p.domain) params[`domain[${i}]`] = p.domain;
       if (p.customfields && Object.keys(p.customfields).length) params[`customfields[${i}]`] = phpSerializeB64(p.customfields);
+      // VPS / dedicated: the Virtualizor module builds the server from these
+      if (p.hostname) params[`hostname[${i}]`] = p.hostname;
+      if (p.rootpw) params[`rootpw[${i}]`] = p.rootpw;
     });
     const offset = input.products.length;
     input.domains.forEach((d, j) => {
@@ -347,7 +363,15 @@ export const whmcsBackend: Backend = {
       username: s(p.username) || undefined,
       ip: s(p.dedicatedip) || undefined,
       vpsid: vpsIdOf(p.customfields),
+      assignedIps: s(p.assignedips).split(/[\s,]+/).filter(Boolean),
+      os: list<{ name?: string; value?: string }>(p.customfields, "customfield").find((f) => /^os$/i.test(String(f.name ?? "").trim()))?.value || undefined,
     }));
+  },
+
+  async servicePassword(clientId, serviceId) {
+    const r = await whmcs<{ products?: unknown }>("GetClientsProducts", { clientid: clientId, serviceid: serviceId });
+    const p = list<Record<string, unknown>>(r.products, "product").find((x) => num(x.id) === serviceId && num(x.clientid) === clientId);
+    return p && s(p.password) ? s(p.password) : null;
   },
 
   async domains(clientId) {

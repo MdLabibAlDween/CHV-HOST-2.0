@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { backend, BackendError } from "@/lib/backend";
-import { clearCart, DOMAIN_RE, priceCart, readCart, writeCart } from "@/lib/cart";
+import { clearCart, DOMAIN_RE, HOSTNAME_RE, priceCart, readCart, writeCart } from "@/lib/cart";
+import { getCatalog } from "@/lib/catalog";
+import { isServerProduct } from "@/lib/types";
+import { osTemplates } from "@/lib/virtualizor";
 import { endCustomerSession, getCustomer, requireCustomer, safeNext, startCustomerSession } from "@/lib/session";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { logError } from "@/lib/error-log";
@@ -111,6 +114,45 @@ export async function setCartDomainAction(_prev: FormState, form: FormData): Pro
   return { ok: domain ? "Saved" : "Removed" };
 }
 
+/**
+ * Root password rules: long enough for Linux and Windows (Windows needs upper, lower and a digit),
+ * and only characters that are safe for every OS installer and shell.
+ */
+function rootPasswordProblem(pw: string): string | null {
+  if (pw.length < 10 || pw.length > 64) return "the root password must be 10 to 64 characters.";
+  if (!/^[A-Za-z0-9!@#%^*_+=.,:-]+$/.test(pw)) return "the root password may only use letters, numbers and ! @ # % ^ * _ + = . , : -";
+  if (!/[a-z]/.test(pw) || !/[A-Z]/.test(pw) || !/[0-9]/.test(pw)) return "the root password needs an uppercase letter, a lowercase letter and a number.";
+  return null;
+}
+
+/** VPS / server setup from the cart: operating system and hostname. */
+export async function setServerSetupAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const cart = await readCart();
+  const item = cart.items.find((i) => i.id === field(form, "id"));
+  if (item?.kind !== "product") return { error: "This item is no longer in your cart." };
+  const product = (await getCatalog()).products.find((p) => p.pid === item.pid);
+  if (!product || !isServerProduct(product)) return { error: "This plan does not need server setup." };
+
+  const hostname = field(form, "hostname").toLowerCase().replace(/^https?:\/\//, "").replace(/\.$/, "");
+  if (!HOSTNAME_RE.test(hostname)) return { error: "Use a hostname like server1 or vps.yourdomain.com (letters, numbers, hyphens and dots)." };
+
+  const osField = product.fields?.find((f) => /^os$/i.test(f.name.trim()));
+  const fields = { ...(item.fields ?? {}) };
+  if (osField) {
+    const os = field(form, "os").slice(0, 120);
+    const templates = await osTemplates();
+    // with the live template list, only accept a real template name (the module needs an exact match)
+    if (templates.length ? !templates.some((t) => t.name === os) : !/^[\p{L}\p{N} .,()+_/:-]{2,120}$/u.test(os)) {
+      return { error: "Choose an operating system from the list." };
+    }
+    fields[String(osField.id)] = os;
+  }
+  item.hostname = hostname;
+  item.fields = fields;
+  await writeCart(cart);
+  return { ok: "Saved" };
+}
+
 /** Answers to WHMCS product custom fields (e.g. the OS), sent with the order. */
 export async function setCartFieldsAction(_prev: FormState, form: FormData): Promise<FormState> {
   const cart = await readCart();
@@ -158,6 +200,16 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
   const priced = await priceCart(await readCart());
   if (!priced.valid) return { error: "Your cart has an item that can't be ordered. Please review it." };
 
+  // servers: the root password is typed at checkout and sent straight to WHMCS, never stored
+  const rootPasswords = new Map<string, string>();
+  for (const l of priced.lines) {
+    if (!l.server) continue;
+    const pw = String(form.get(`rootpw_${l.item.id}`) ?? "");
+    const problem = rootPasswordProblem(pw);
+    if (problem) return { error: `${l.title}: ${problem}` };
+    rootPasswords.set(l.item.id, pw);
+  }
+
   const b = backend();
   const methods = await b.paymentMethods();
   const paymentMethod = field(form, "payment");
@@ -179,9 +231,15 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
               {
                 pid: l.item.pid,
                 cycle: l.item.cycle,
-                domain: l.item.domain,
+                // servers have a hostname instead of a domain
+                domain: l.server ? undefined : l.item.domain,
+                hostname: l.server?.hostname || undefined,
+                rootpw: rootPasswords.get(l.item.id),
                 // only fields WHMCS defines for this product, never ids from the cookie alone
-                customfields: Object.fromEntries((l.fields ?? []).filter((fd) => fd.value).map((fd) => [fd.id, fd.value])),
+                customfields: Object.fromEntries([
+                  ...(l.fields ?? []).filter((fd) => fd.value).map((fd) => [fd.id, fd.value] as const),
+                  ...(l.server?.osFieldId && l.server.os ? [[l.server.osFieldId, l.server.os] as const] : []),
+                ]),
               },
             ]
           : [],

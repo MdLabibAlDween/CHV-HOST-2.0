@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useRef } from "react";
 import { setCartDomainAction, setCartFieldsAction, setCycleAction, placeOrderAction } from "@/app/actions/customer";
 import { FormMessage, inputCls } from "./AuthForms";
+import { RootPasswordField } from "./ServerSetup";
 
 export function DomainAttach({ id, value }: { id: string; value?: string }) {
   const [state, action, pending] = useActionState(setCartDomainAction, null);
@@ -98,10 +99,27 @@ export function CycleSelect({ id, value, options }: { id: string; value: string;
   );
 }
 
-export function PlaceOrderForm({ methods, total }: { methods: { module: string; name: string }[]; total: string }) {
+export function PlaceOrderForm({
+  methods,
+  total,
+  servers = [],
+}: {
+  methods: { module: string; name: string }[];
+  total: string;
+  /** VPS / RDP / dedicated items that need a root password */
+  servers?: { id: string; title: string; hostname: string }[];
+}) {
   const [state, action, pending] = useActionState(placeOrderAction, null);
   return (
     <form action={action} className="space-y-5">
+      {servers.length ? (
+        <fieldset className="space-y-3">
+          <legend className="mb-3 text-sm font-semibold text-heading">Server access</legend>
+          {servers.map((s) => (
+            <RootPasswordField key={s.id} id={s.id} title={s.title} hostname={s.hostname} />
+          ))}
+        </fieldset>
+      ) : null}
       <fieldset>
         <legend className="mb-3 text-sm font-semibold text-heading">Payment method</legend>
         <div className="grid gap-2 sm:grid-cols-2">

@@ -42,3 +42,20 @@ export async function vpsPowerAction(_prev: VpsActionState, form: FormData): Pro
   revalidatePath(`/account/services/${serviceId}`);
   return { ok: DONE[action] };
 }
+
+/**
+ * Shows the customer the root/login password of their own server. The password is fetched
+ * on request only (never put in the page), after checking the service belongs to them.
+ */
+export async function revealServicePasswordAction(serviceId: number): Promise<{ password?: string; error?: string }> {
+  const customer = await requireCustomer("/account/services");
+  if (!Number.isInteger(serviceId) || serviceId <= 0) return { error: "Unknown service." };
+  if (!allow(`pw:${customer.clientId}:${clientIp(await headers())}`, 10, 10 * 60_000)) return { error: "Too many requests. Please wait a few minutes." };
+  try {
+    const password = await backend().servicePassword(customer.clientId, serviceId);
+    return password ? { password } : { error: "No password is set yet. It appears once your server has been created." };
+  } catch (e) {
+    void logError("reveal password", "password not shown", `service ${serviceId}: ${(e as Error).message}`);
+    return { error: "Could not load the password just now. Please try again." };
+  }
+}

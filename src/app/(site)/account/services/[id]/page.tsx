@@ -4,6 +4,7 @@ import { backend } from "@/lib/backend";
 import { requireCustomer } from "@/lib/session";
 import { fmtDate, StatusBadge } from "@/components/PortalUi";
 import { VpsControls } from "@/components/VpsControls";
+import { ServerAccess } from "@/components/ServerAccess";
 import { virtualizorConfigured, virtualizorPanelUrl, vpsInfo, type VpsInfo } from "@/lib/virtualizor";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,9 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
     }
   }
   const active = service.status === "Active";
+  // VPS / RDP / dedicated: show login details (IP, root/Administrator, password on request)
+  const isServer = Boolean(service.vpsid || service.os || /vps|rdp|server|dedicated/i.test(`${service.group} ${service.name}`));
+  const windows = /win/i.test(`${service.os ?? ""} ${vps?.os ?? ""} ${service.name}`) || /rdp/i.test(service.name);
   const panel = virtualizorPanelUrl();
   const help = `/account/tickets?subject=${encodeURIComponent(`Help with ${service.name}${service.domain ? ` (${service.domain})` : ""}`)}`;
 
@@ -56,6 +60,30 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           {service.ip ? <div><dt className="text-xs text-ink-dim">IP</dt><dd className="font-mono text-heading">{service.ip}</dd></div> : null}
         </dl>
       </div>
+
+      {isServer ? (
+        <section className="rounded-2xl border border-white/10 bg-surface p-5 sm:p-6" aria-labelledby="access-title">
+          <h2 id="access-title" className="text-lg font-bold text-heading">Server access</h2>
+          {active ? (
+            <div className="mt-4">
+              <ServerAccess
+                serviceId={service.id}
+                ip={service.ip || vps?.ips[0]}
+                extraIps={(service.assignedIps ?? []).filter((x) => x !== service.ip)}
+                username={windows ? "Administrator" : "root"}
+                hostname={service.domain || vps?.hostname}
+                os={service.os || vps?.os}
+              />
+            </div>
+          ) : service.status === "Pending" ? (
+            <p className="mt-3 text-sm text-ink-dim">
+              Your server is created automatically as soon as the invoice is paid. The IP address and login details then appear here, and we email them to you.
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-ink-dim">Login details are shown while the service is active.</p>
+          )}
+        </section>
+      ) : null}
 
       {service.vpsid ? (
         <section className="rounded-2xl border border-white/10 bg-surface p-5 sm:p-6" aria-labelledby="vps-title">

@@ -7,6 +7,8 @@ import { removeCartItemAction, setPromoAction } from "@/app/actions/customer";
 import { CycleSelect, DomainAttach, ProductFields } from "@/components/CartControls";
 import { inputCls } from "@/lib/ui-classes";
 import { Steps } from "@/components/Steps";
+import { ServerSetup } from "@/components/ServerSetup";
+import { osTemplates } from "@/lib/virtualizor";
 
 export const metadata: Metadata = { title: "Cart", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -14,6 +16,10 @@ export const dynamic = "force-dynamic";
 export default async function CartPage() {
   const [priced, catalog] = await Promise.all([readCart().then(priceCart), getCatalog()]);
   const { lines, currency, subtotal } = priced;
+  // real OS templates from Virtualizor, only when a server in the cart needs one
+  const templates = lines.some((l) => l.server?.osFieldId)
+    ? (await osTemplates()).map(({ name, label, distro }) => ({ name, label, distro }))
+    : [];
 
   return (
     <div className="relative mx-auto max-w-6xl px-4 pt-12 sm:px-6 lg:pt-16">
@@ -58,7 +64,16 @@ export default async function CartPage() {
                   {l.item.kind === "product" && l.fields?.length ? (
                     <ProductFields id={l.item.id} fields={l.fields.map((fd) => ({ ...fd, label: fieldLabel(fd.name) }))} />
                   ) : null}
-                  {l.item.kind === "product" ? <DomainAttach id={l.item.id} value={l.item.domain} /> : null}
+                  {l.item.kind === "product" && l.server ? (
+                    <ServerSetup
+                      id={l.item.id}
+                      templates={templates}
+                      needsOs={Boolean(l.server.osFieldId)}
+                      os={l.server.os}
+                      hostname={l.server.hostname}
+                    />
+                  ) : null}
+                  {l.item.kind === "product" && l.wantsDomain ? <DomainAttach id={l.item.id} value={l.item.domain} /> : null}
                   <form action={removeCartItemAction} className="mt-3">
                     <input type="hidden" name="id" value={l.item.id} />
                     <button className="text-xs text-ink-dim hover:text-bad">Remove</button>

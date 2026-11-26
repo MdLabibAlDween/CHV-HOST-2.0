@@ -140,6 +140,51 @@ export async function vpsPower(vpsid: number, action: PowerAction): Promise<void
   await call("vs", { action, serid: 0, vpsid });
 }
 
+export interface OsTemplate {
+  /** exact template name: the WHMCS "OS" custom field must hold this value */
+  name: string;
+  /** readable label, e.g. "Ubuntu 22.04 (64-bit)" */
+  label: string;
+  distro: string;
+  /** virtualization type: kvm, lxc, openvz, xen... */
+  type: string;
+}
+
+/** "ubuntu-22.04-x86_64" -> "Ubuntu 22.04 (64-bit)" */
+function osLabel(name: string): string {
+  const bits = /x86_64|amd64|64bit/i.test(name) ? " (64-bit)" : /i386|x86(?!_64)|32bit/i.test(name) ? " (32-bit)" : "";
+  const core = name
+    .replace(/[-_.]?(x86_64|amd64|i386|x86|64bit|32bit)$/i, "")
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => (/^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+  return `${core}${bits}`;
+}
+
+let osCache: { at: number; list: OsTemplate[] } | null = null;
+
+/**
+ * Installed OS templates (act=ostemplates, list only: never pass "delete", which removes templates).
+ * Cached for an hour; an empty list on failure (cached 2 minutes) lets the cart fall back to a text box.
+ */
+export async function osTemplates(): Promise<OsTemplate[]> {
+  if (!virtualizorConfigured()) return [];
+  const ttl = osCache?.list.length ? 60 * 60_000 : 2 * 60_000;
+  if (osCache && Date.now() - osCache.at < ttl) return osCache.list;
+  let list: OsTemplate[] = [];
+  try {
+    const r = await call<{ ostemplates?: Record<string, { name?: string; type?: string; distro?: string }> }>("ostemplates", { sortcolumn: "name", sortby: "asc" });
+    list = Object.values(r.ostemplates ?? {})
+      .filter((t) => t.name)
+      .map((t) => ({ name: String(t.name), label: osLabel(String(t.name)), distro: String(t.distro ?? "other"), type: String(t.type ?? "") }));
+  } catch (e) {
+    console.error("Virtualizor OS templates failed:", (e as Error).message);
+  }
+  osCache = { at: Date.now(), list };
+  return list;
+}
+
 let checkCache: { at: number; result: { ok: true } | { ok: false; error: string } } | null = null;
 
 /** Read-only call (list one VPS) that proves the URL, key and pass really work. Cached 5 minutes. */

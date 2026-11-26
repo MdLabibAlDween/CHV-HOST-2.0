@@ -22,6 +22,8 @@ interface RawProduct {
   name: string;
   description?: string;
   paytype?: string;
+  type?: string;
+  module?: string;
   stockcontrol?: string | boolean;
   stocklevel?: number | string;
   hidden?: number | string | boolean;
@@ -69,6 +71,8 @@ function mapProduct(raw: RawProduct): Product {
     pricing,
     hidden: raw.hidden === true || raw.hidden === 1 || raw.hidden === "1",
     outOfStock: stock && Number(raw.stocklevel) <= 0,
+    type: raw.type ? String(raw.type) : undefined,
+    module: raw.module ? String(raw.module) : "",
     fields: (() => {
       const cf = raw.customfields?.customfield;
       const list = Array.isArray(cf) ? cf : cf ? [cf] : [];
@@ -134,7 +138,8 @@ async function saveLastGood(c: Catalog) {
 async function readLastGood(): Promise<Catalog | null> {
   try {
     const c = JSON.parse(await fs.readFile(LAST_GOOD_FILE, "utf8")) as Catalog;
-    return c.source === "whmcs" && Array.isArray(c.products) && c.products.length ? c : null;
+    // only a copy in the current format (with product type/module), so servers keep their setup step
+    return c.source === "whmcs" && Array.isArray(c.products) && c.products.length && "module" in c.products[0] ? c : null;
   } catch {
     return null;
   }
@@ -162,7 +167,8 @@ export const getRawCatalog = unstable_cache(
       return { ...seedCatalog, error: message };
     }
   },
-  ["whmcs-catalog"],
+  // bump when the Product shape changes, so an older cached copy is never reused
+  ["whmcs-catalog-v2"],
   { revalidate: 900, tags: ["catalog"] },
 );
 
