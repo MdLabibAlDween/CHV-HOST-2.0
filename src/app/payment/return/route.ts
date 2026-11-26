@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logError } from "@/lib/error-log";
 import { redirectTo } from "@/lib/redirect";
 import { settlePayment } from "@/lib/payments";
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   try {
     r = await settlePayment({ ref });
   } catch (e) {
-    console.error(e);
+    void logError("payment return", "payment could not be confirmed", e instanceof Error ? e.message : String(e));
     r = { state: "error" };
   }
   if (!r.invoiceId) return redirectTo("/account/invoices");

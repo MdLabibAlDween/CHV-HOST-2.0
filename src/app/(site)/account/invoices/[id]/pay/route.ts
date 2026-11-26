@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logError } from "@/lib/error-log";
 import { redirectTo } from "@/lib/redirect";
 import { backend } from "@/lib/backend";
 import { getCustomer } from "@/lib/session";
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (r.reason === "not-unpaid") return back("");
     return back(`error=${r.reason}`);
   } catch (e) {
-    console.error(e);
+    void logError("pay", "payment could not start", e instanceof Error ? e.message : String(e));
     return back("error=unavailable");
   }
 }

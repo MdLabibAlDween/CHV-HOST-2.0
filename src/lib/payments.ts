@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { backend } from "./backend";
 import { zinipayCreate, zinipayVerify } from "./zinipay";
 import { isUnknownOutcome } from "./whmcs";
+import { logError } from "./error-log";
 
 /**
  * On-site invoice payments through ZiniPay, recorded in WHMCS with AddInvoicePayment.
@@ -122,7 +123,7 @@ export function settlePayment(find: { ref?: string; zinipayId?: string }): Promi
     }
 
     if (!Number.isFinite(v.amount) || Math.abs(v.amount - entry.amount) > 0.01) {
-      console.error("ZiniPay amount mismatch", { invoice: entry.invoiceId, expected: entry.amount, paid: v.amount });
+      void logError("payment", "payment not recorded", `ZiniPay amount mismatch on invoice ${entry.invoiceId}: expected ${entry.amount}, paid ${v.amount}`);
       return { state: "error", invoiceId: entry.invoiceId };
     }
 
@@ -151,7 +152,7 @@ export function settlePayment(find: { ref?: string; zinipayId?: string }): Promi
           recorded = (await b.invoiceForPayment(entry.invoiceId).catch(() => null))?.status === "Paid";
         }
         if (!recorded) {
-          console.error(`AddInvoicePayment for invoice ${entry.invoiceId} timed out; will check again after ${RECORDING_GRACE_MS / 60_000} min`);
+          void logError("payment", "payment recording delayed", `AddInvoicePayment for invoice ${entry.invoiceId} timed out; will check again after ${RECORDING_GRACE_MS / 60_000} min`);
           return { state: "pending", invoiceId: entry.invoiceId, retry: true };
         }
       }

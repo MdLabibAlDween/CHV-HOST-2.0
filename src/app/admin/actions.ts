@@ -6,6 +6,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { checkCredentials, endSession, requireAdmin, startSession } from "@/lib/admin-auth";
 import { deleteLead, FAQ_CATEGORIES, getContent, saveContent, type SiteContent } from "@/lib/content";
 import { allow, clientIp } from "@/lib/rate-limit";
+import { clearErrors } from "@/lib/error-log";
 
 export async function loginAction(_prev: string | null, form: FormData): Promise<string | null> {
   const ip = clientIp(await headers());
@@ -125,5 +126,11 @@ export async function deleteLeadAction(form: FormData) {
   const id = str(form, "id");
   if (/^[A-Za-z0-9-]{1,64}$/.test(id)) await deleteLead(id);
   revalidatePath("/admin/leads");
+  revalidatePath("/admin");
+}
+
+export async function clearErrorsAction() {
+  await requireAdmin();
+  await clearErrors();
   revalidatePath("/admin");
 }

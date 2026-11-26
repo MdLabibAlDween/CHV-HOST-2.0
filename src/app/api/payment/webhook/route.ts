@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logError } from "@/lib/error-log";
 import { settlePayment } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ async function handle(req: NextRequest) {
     if (r.retry) return NextResponse.json({ error: "recording in progress" }, { status: 503 });
     return NextResponse.json({ ok: true, state: r.state });
   } catch (e) {
-    console.error(e);
+    void logError("payment webhook", "payment not recorded yet (ZiniPay will retry)", e instanceof Error ? e.message : String(e));
     return NextResponse.json({ error: "could not record payment" }, { status: 502 });
   }
 }

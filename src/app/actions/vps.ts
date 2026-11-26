@@ -1,5 +1,6 @@
 "use server";
 
+import { logError } from "@/lib/error-log";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { backend } from "@/lib/backend";
@@ -35,7 +36,7 @@ export async function vpsPowerAction(_prev: VpsActionState, form: FormData): Pro
   try {
     await vpsPower(service.vpsid, action);
   } catch (e) {
-    console.error("VPS power action failed", { serviceId, action, error: (e as Error).message });
+    void logError("vps " + action, "VPS action failed", `service ${serviceId}: ${(e as Error).message}`);
     return { error: "The server did not accept the command. Please try again or open a ticket." };
   }
   revalidatePath(`/account/services/${serviceId}`);

@@ -144,8 +144,9 @@ export const whmcsBackend: Backend = {
     try {
       v = await whmcs("ValidateLogin", { email, password2: password });
     } catch (e) {
-      if (e instanceof WhmcsError) return null;
-      throw e;
+      // only this answer means a wrong email or password; anything else is a fault to report
+      if (e instanceof WhmcsError && /email or password invalid/i.test(e.message)) return null;
+      throw new BackendError("We could not log you in right now. Please try again in a minute.", (e as Error).message);
     }
     if (v.twoFactorEnabled) {
       throw new BackendError("Your account has two-factor login turned on. Please sign in at billing.chvhost.com for now.");

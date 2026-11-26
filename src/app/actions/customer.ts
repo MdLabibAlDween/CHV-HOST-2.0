@@ -8,20 +8,23 @@ import { backend, BackendError } from "@/lib/backend";
 import { clearCart, DOMAIN_RE, priceCart, readCart, writeCart } from "@/lib/cart";
 import { endCustomerSession, getCustomer, requireCustomer, safeNext, startCustomerSession } from "@/lib/session";
 import { allow, clientIp } from "@/lib/rate-limit";
+import { logError } from "@/lib/error-log";
 
 export type FormState = { error?: string; ok?: string } | null;
 
 const ip = async () => clientIp(await headers());
 const field = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
-function friendly(e: unknown): string {
+/** Message for the customer; the technical reason goes to the admin dashboard's error log. */
+function friendly(e: unknown, where: string): string {
   if (e instanceof BackendError) {
-    // keep the technical reason (e.g. the WHMCS message) in the server log for support
-    if (e.message !== e.userMessage) console.error("[backend]", e.message);
+    // "already exists" and similar are normal answers, not faults worth logging
+    if (e.message !== e.userMessage) void logError(where, e.userMessage, e.message);
     return e.userMessage;
   }
-  console.error(e);
-  return "Something went wrong on our side. Please try again in a minute.";
+  const shown = "Something went wrong on our side. Please try again in a minute.";
+  void logError(where, shown, e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+  return shown;
 }
 
 /* ---------- accounts ---------- */
@@ -35,7 +38,7 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   try {
     result = await backend().login(email, password);
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "login") };
   }
   if (!result) return { error: "Wrong email or password." };
   await startCustomerSession(result, form.get("remember") === "on");
@@ -70,7 +73,7 @@ export async function registerAction(_prev: FormState, form: FormData): Promise<
   try {
     result = await backend().register({ ...data, email: data.email.toLowerCase(), country: "BD" });
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "register") };
   }
   await startCustomerSession(result, true);
   redirect(safeNext(form.get("next")));
@@ -149,7 +152,7 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
       domains: priced.cart.items.flatMap((i) => (i.kind === "domain" ? [{ domain: i.domain, type: i.type, years: i.years }] : [])),
     });
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "placeOrder") };
   } finally {
     placing.delete(customer.clientId);
   }
@@ -171,7 +174,7 @@ export async function openTicketAction(_prev: FormState, form: FormData): Promis
     revalidatePath("/account/tickets");
     return { ok: `Ticket #${tid} opened. We will reply by email.` };
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "openTicket") };
   }
 }
 
@@ -185,7 +188,7 @@ export async function replyTicketAction(_prev: FormState, form: FormData): Promi
   try {
     await backend().replyTicket(customer.clientId, ticketId, message.slice(0, 10000));
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "replyTicket") };
   }
   revalidatePath(`/account/tickets/${ticketId}`);
   return { ok: "Reply sent. We will answer here and by email." };
@@ -211,7 +214,7 @@ export async function updateProfileAction(_prev: FormState, form: FormData): Pro
   try {
     await backend().updateProfile(customer.clientId, parsed.data);
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "updateProfile") };
   }
   revalidatePath("/account/profile");
   return { ok: "Your details are saved." };
@@ -224,7 +227,7 @@ export async function sendResetForMeAction(_prev: FormState): Promise<FormState>
   try {
     await backend().resetPassword(customer.email);
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "sendResetForMe") };
   }
   return { ok: `We emailed a password reset link to ${customer.email}.` };
 }
@@ -236,7 +239,7 @@ export async function forgotPasswordAction(_prev: FormState, form: FormData): Pr
   try {
     await backend().resetPassword(email);
   } catch (e) {
-    return { error: friendly(e) };
+    return { error: friendly(e, "forgotPassword") };
   }
   // same answer whether or not the account exists
   return { ok: "If an account uses this email, a password reset link is on its way. Check your spam folder too." };

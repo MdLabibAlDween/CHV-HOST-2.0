@@ -1,3 +1,4 @@
+import net from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
 import { whmcs, whmcsConfigured } from "@/lib/whmcs";
 import { allow, clientIp } from "@/lib/rate-limit";
@@ -6,6 +7,68 @@ import { getRawCatalog } from "@/lib/catalog";
 export const dynamic = "force-dynamic";
 
 const DOMAIN = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/** Registry RDAP endpoints for the TLDs WHMCS's WHOIS client cannot read from this host. */
+const RDAP: Record<string, string> = {
+  info: "https://rdap.identitydigital.services/rdap/domain/",
+  shop: "https://rdap.gmoregistry.net/rdap/domain/",
+  store: "https://rdap.radix.host/rdap/domain/",
+  tech: "https://rdap.radix.host/rdap/domain/",
+};
+
+const tldOf = (domain: string) => domain.slice(domain.lastIndexOf(".") + 1);
+
+/** Minimal WHOIS client: connect, ask, read until close (used where RDAP is unavailable, e.g. .co). */
+function whois(domain: string, server: string, timeoutMs: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host: server, port: 43 });
+    let data = "";
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(value);
+    };
+    socket.setEncoding("utf8");
+    socket.setTimeout(timeoutMs, () => finish(null));
+    socket.on("connect", () => socket.write(`${domain}\r\n`));
+    socket.on("data", (chunk) => {
+      data += chunk;
+      if (data.length > 64 * 1024) finish(data);
+    });
+    socket.on("end", () => finish(data));
+    socket.on("error", () => finish(null));
+  });
+}
+
+/** Ask the registry directly; null means "could not determine" and lets WHMCS try. */
+async function registryStatus(domain: string): Promise<"available" | "unavailable" | null> {
+  const tld = tldOf(domain);
+  const base = RDAP[tld];
+  if (base) {
+    try {
+      const res = await fetch(base + encodeURIComponent(domain), {
+        headers: { accept: "application/rdap+json, application/json" },
+        signal: AbortSignal.timeout(6_000),
+        cache: "no-store",
+      });
+      if (res.status === 404) return "available";
+      if (res.ok) return "unavailable";
+    } catch {
+      // fall through to WHMCS
+    }
+    return null;
+  }
+  if (tld === "co") {
+    const reply = await whois(domain, "whois.registry.co", 6_000);
+    if (reply) {
+      if (/domain not found|queried object does not exist|no match/i.test(reply)) return "available";
+      if (/^domain name\s*:/im.test(reply)) return "unavailable";
+    }
+  }
+  return null;
+}
 
 type TldRow = { register?: Record<string, string>; renew?: Record<string, string> };
 
@@ -48,7 +111,8 @@ export async function GET(req: NextRequest) {
   if (!whmcsConfigured()) {
     return NextResponse.json({ error: "Domain search goes live once the WHMCS API is connected." }, { status: 503 });
   }
-  const prices = await tldPrices(domain);
+  const [prices, direct] = await Promise.all([tldPrices(domain), registryStatus(domain)]);
+  if (direct) return NextResponse.json({ domain, status: direct, ...prices });
   try {
     const r = await whmcs<{ status: string }>("DomainWhois", { domain });
     return NextResponse.json({ domain, status: r.status === "available" ? "available" : "unavailable", ...prices });

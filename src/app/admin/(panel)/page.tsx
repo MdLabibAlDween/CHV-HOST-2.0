@@ -6,7 +6,8 @@ import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs
 import { zinipayConfigured } from "@/lib/zinipay";
 import { listPayments } from "@/lib/payments";
 import { virtualizorCheck, virtualizorConfigured, virtualizorPanelUrl } from "@/lib/virtualizor";
-import { syncNowAction } from "../actions";
+import { clearErrorsAction, syncNowAction } from "../actions";
+import { recentErrors } from "@/lib/error-log";
 import { SERVICES } from "@/lib/services";
 import { seedGroupMap } from "@/lib/seed-catalog";
 import { Card, Notice, PageHead, Status } from "../ui";
@@ -17,7 +18,7 @@ export default async function Dashboard() {
   // the layout's check runs in parallel with this page, so check here before loading any data
   await requireAdmin();
   const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
-  const vz = await virtualizorCheck();
+  const [vz, errors] = await Promise.all([virtualizorCheck(), recentErrors(15)]);
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;
   const newLeads = leads.filter((l) => Date.parse(l.at) > week).length;
@@ -131,6 +132,30 @@ export default async function Dashboard() {
             <Notice tone="warn">Add VIRTUALIZOR_URL, VIRTUALIZOR_API_KEY and VIRTUALIZOR_API_PASS to the server environment. Until then customers see &quot;controls are being set up&quot;.</Notice>
           </div>
         ) : null}
+      </Card>
+
+      <Card title="Recent customer errors" sub="Sign-ups, logins, orders, tickets and payments that failed, with the technical reason. Send these to your developer.">
+        {errors.length === 0 ? (
+          <p className="text-sm text-good">No errors recorded.</p>
+        ) : (
+          <>
+            <ul className="divide-y divide-white/10 text-sm">
+              {errors.map((e, i) => (
+                <li key={i} className="py-3 first:pt-0">
+                  <p className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-semibold text-heading">{e.where}</span>
+                    <time className="text-xs text-ink-dim">{dhaka(e.at)}</time>
+                  </p>
+                  <p className="mt-1 text-ink-dim">Customer saw: {e.shown}</p>
+                  <p className="mt-1 font-mono text-xs break-words text-bad">{e.reason}</p>
+                </li>
+              ))}
+            </ul>
+            <form action={clearErrorsAction} className="mt-4">
+              <button className="text-xs text-ink-dim hover:text-heading">Clear list</button>
+            </form>
+          </>
+        )}
       </Card>
 
       <Card title="Latest messages">
