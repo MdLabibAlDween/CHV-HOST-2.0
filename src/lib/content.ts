@@ -172,8 +172,8 @@ export const defaultContent: SiteContent = {
   reviews: [],
   groupMap: seedGroupMap,
   products: {},
-  // 23 Bdix Vps/Rdp Custom and 34 Proxy IP are hidden in WHMCS (price on request)
-  hiddenPids: [23, 34],
+  // hidden in WHMCS: 9 Wordpress Corporate, 13 BusinessResell (replaced by the 2026-11 price list), 23 Bdix Vps/Rdp Custom and 34 Proxy IP (price on request)
+  hiddenPids: [9, 13, 23, 34],
   whmcsRedirect: true,
   legal: {
     terms: "",
