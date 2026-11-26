@@ -9,11 +9,20 @@ import { clearCart, DOMAIN_RE, priceCart, readCart, writeCart } from "@/lib/cart
 import { endCustomerSession, getCustomer, requireCustomer, safeNext, startCustomerSession } from "@/lib/session";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { logError } from "@/lib/error-log";
+import { normalizeBdPhone } from "@/lib/phone";
 
 export type FormState = { error?: string; ok?: string } | null;
 
 const ip = async () => clientIp(await headers());
 const field = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+/** WHMCS only accepts BD numbers in local form; normalise +880… before sending. */
+const phoneField = z
+  .string()
+  .trim()
+  .max(30, "Enter a valid mobile number like 01712345678")
+  .transform((v) => normalizeBdPhone(v) ?? "")
+  .refine((v) => v.length > 0, "Enter a valid mobile number like 01712345678");
 
 /** Message for the customer; the technical reason goes to the admin dashboard's error log. */
 function friendly(e: unknown, where: string): string {
@@ -50,7 +59,7 @@ const registerSchema = z
     firstname: z.string().min(1, "Enter your first name").max(50),
     lastname: z.string().min(1, "Enter your last name").max(50),
     email: z.string().email("Enter a valid email").max(150),
-    phonenumber: z.string().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a valid phone number"),
+    phonenumber: phoneField,
     address1: z.string().min(3, "Enter your address").max(150),
     city: z.string().min(2, "Enter your city").max(60),
     state: z.string().min(2, "Choose your division").max(60),
@@ -199,7 +208,7 @@ export async function replyTicketAction(_prev: FormState, form: FormData): Promi
 const profileSchema = z.object({
   firstname: z.string().min(1, "Enter your first name").max(50),
   lastname: z.string().min(1, "Enter your last name").max(50),
-  phonenumber: z.string().regex(/^\+?[0-9 ()-]{7,20}$/, "Enter a valid phone number"),
+  phonenumber: phoneField,
   address1: z.string().min(3, "Enter your address").max(150),
   city: z.string().min(2, "Enter your city").max(60),
   state: z.string().min(2, "Choose your division").max(60),
