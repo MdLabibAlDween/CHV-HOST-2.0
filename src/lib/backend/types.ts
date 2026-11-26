@@ -39,6 +39,8 @@ export interface OrderLine {
   cycle: string;
   /** domain to attach to a hosting product (optional) */
   domain?: string;
+  /** WHMCS custom field id -> value */
+  customfields?: Record<number, string>;
 }
 
 export interface DomainLine {

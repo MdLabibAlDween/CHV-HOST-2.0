@@ -19,6 +19,8 @@ const productItem = z.object({
   pid: z.number().int().positive(),
   cycle: z.enum(CYCLES),
   domain: z.string().max(253).optional(),
+  /** WHMCS custom field id -> value (e.g. the OS the customer chose) */
+  fields: z.record(z.string().regex(/^\d{1,6}$/), z.string().max(120)).optional(),
 });
 const domainItem = z.object({
   id: z.string().max(12),
@@ -64,6 +66,9 @@ export async function clearCart() {
   jar.delete(CART_COUNT_COOKIE);
 }
 
+/** "OS" reads better as "Operating system" for customers */
+export const fieldLabel = (name: string) => (/^os$/i.test(name.trim()) ? "Operating system" : name);
+
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
 export interface PricedLine {
@@ -74,6 +79,8 @@ export interface PricedLine {
   setup: number;
   /** true when this hosting plan should get a domain */
   wantsDomain: boolean;
+  /** custom fields WHMCS asks for on this product, with the customer's answers */
+  fields?: { id: number; name: string; required: boolean; value: string }[];
   error?: string;
 }
 
@@ -95,6 +102,8 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
     if (item.kind === "product") {
       const p = catalog.products.find((x) => x.pid === item.pid);
       const price = p?.pricing[currency.code]?.[item.cycle as Cycle];
+      const fields = (p?.fields ?? []).map((fd) => ({ ...fd, value: (item.fields?.[String(fd.id)] ?? "").trim() }));
+      const missing = fields.find((fd) => fd.required && !fd.value);
       lines.push({
         item,
         title: p?.name ?? `Product #${item.pid}`,
@@ -102,6 +111,7 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
         price: price ? price.amount : null,
         setup: price?.setup ?? 0,
         wantsDomain: true,
+        fields,
         // a ৳0 plan would get a ৳0 invoice that WHMCS marks paid at once: never sell it online
         error: !p
           ? "This plan is no longer available."
@@ -109,7 +119,9 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
             ? "Not available for this billing cycle."
             : price.amount + (price.setup ?? 0) <= 0
               ? "This plan is priced on request. Please contact sales."
-              : undefined,
+              : missing
+                ? `Please choose ${fieldLabel(missing.name).toLowerCase()} below.`
+                : undefined,
       });
     } else {
       const tld = item.domain.slice(item.domain.indexOf("."));

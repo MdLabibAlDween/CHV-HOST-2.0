@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { money, priceCart, readCart } from "@/lib/cart";
+import { money, priceCart, readCart, fieldLabel } from "@/lib/cart";
 import { getCatalog } from "@/lib/catalog";
 import { CYCLES, CYCLE_LABEL } from "@/lib/types";
 import { removeCartItemAction, setPromoAction } from "@/app/actions/customer";
-import { CycleSelect, DomainAttach } from "@/components/CartControls";
+import { CycleSelect, DomainAttach, ProductFields } from "@/components/CartControls";
 import { inputCls } from "@/lib/ui-classes";
 import { Steps } from "@/components/Steps";
 
@@ -55,6 +55,9 @@ export default async function CartPage() {
                     </div>
                   </div>
                   {l.error ? <p className="mt-2 text-sm text-bad">{l.error}</p> : null}
+                  {l.item.kind === "product" && l.fields?.length ? (
+                    <ProductFields id={l.item.id} fields={l.fields.map((fd) => ({ ...fd, label: fieldLabel(fd.name) }))} />
+                  ) : null}
                   {l.item.kind === "product" ? <DomainAttach id={l.item.id} value={l.item.domain} /> : null}
                   <form action={removeCartItemAction} className="mt-3">
                     <input type="hidden" name="id" value={l.item.id} />

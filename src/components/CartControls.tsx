@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useRef } from "react";
-import { setCartDomainAction, setCycleAction, placeOrderAction } from "@/app/actions/customer";
+import { setCartDomainAction, setCartFieldsAction, setCycleAction, placeOrderAction } from "@/app/actions/customer";
 import { FormMessage, inputCls } from "./AuthForms";
 
 export function DomainAttach({ id, value }: { id: string; value?: string }) {
@@ -19,6 +19,58 @@ export function DomainAttach({ id, value }: { id: string; value?: string }) {
         className={`${inputCls} !py-2 text-sm sm:max-w-xs`}
       />
       <button disabled={pending} className="btn btn-ghost !py-2 text-sm">{pending ? "Saving…" : "Save domain"}</button>
+      {state?.error ? <span className="text-xs text-bad">{state.error}</span> : state?.ok ? <span className="text-xs text-good">{state.ok}</span> : null}
+    </form>
+  );
+}
+
+const OS_SUGGESTIONS = [
+  "Ubuntu 22.04",
+  "Ubuntu 24.04",
+  "Debian 12",
+  "AlmaLinux 9",
+  "Rocky Linux 9",
+  "CentOS 7",
+  "Windows Server 2019",
+  "Windows Server 2022",
+  "Windows 10",
+];
+
+/** Questions WHMCS asks for this product (e.g. the operating system), saved in the cart. */
+export function ProductFields({ id, fields }: { id: string; fields: { id: number; name: string; label: string; required: boolean; value: string }[] }) {
+  const [state, action, pending] = useActionState(setCartFieldsAction, null);
+  if (!fields.length) return null;
+  return (
+    <form action={action} className="mt-3 flex flex-wrap items-end gap-2">
+      <input type="hidden" name="id" value={id} />
+      {fields.map((fd) => {
+        const isOs = /^os$/i.test(fd.name.trim());
+        return (
+          <label key={fd.id} className="block text-sm">
+            <span className="mb-1 block text-ink-dim">
+              {fd.label}
+              {fd.required ? <span className="text-bad"> *</span> : null}
+            </span>
+            <input
+              name={`f_${fd.id}`}
+              defaultValue={fd.value}
+              required={fd.required}
+              maxLength={120}
+              list={isOs ? `os-${id}` : undefined}
+              placeholder={isOs ? "Choose or type, e.g. Ubuntu 22.04" : ""}
+              className={`${inputCls} !py-2 text-sm sm:w-64`}
+            />
+            {isOs ? (
+              <datalist id={`os-${id}`}>
+                {OS_SUGGESTIONS.map((o) => (
+                  <option key={o} value={o} />
+                ))}
+              </datalist>
+            ) : null}
+          </label>
+        );
+      })}
+      <button disabled={pending} className="btn btn-ghost !py-2 text-sm">{pending ? "Saving…" : "Save"}</button>
       {state?.error ? <span className="text-xs text-bad">{state.error}</span> : state?.ok ? <span className="text-xs text-good">{state.ok}</span> : null}
     </form>
   );

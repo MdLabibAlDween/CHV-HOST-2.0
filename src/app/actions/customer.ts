@@ -111,6 +111,22 @@ export async function setCartDomainAction(_prev: FormState, form: FormData): Pro
   return { ok: domain ? "Saved" : "Removed" };
 }
 
+/** Answers to WHMCS product custom fields (e.g. the OS), sent with the order. */
+export async function setCartFieldsAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const cart = await readCart();
+  const item = cart.items.find((i) => i.id === field(form, "id"));
+  if (item?.kind !== "product") return { error: "This item is no longer in your cart." };
+  const values: Record<string, string> = {};
+  for (const [k, v] of form.entries()) {
+    const m = /^f_(\d{1,6})$/.exec(k);
+    const text = typeof v === "string" ? v.replace(/[^\p{L}\p{N} .,()+_/:-]/gu, "").trim().slice(0, 120) : "";
+    if (m && text) values[m[1]] = text;
+  }
+  item.fields = values;
+  await writeCart(cart);
+  return { ok: "Saved" };
+}
+
 export async function setCycleAction(form: FormData) {
   const cart = await readCart();
   const item = cart.items.find((i) => i.id === field(form, "id"));
@@ -157,7 +173,19 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
       currencyCode: priced.currency.code,
       paymentMethod,
       promoCode: priced.cart.promo,
-      products: priced.cart.items.flatMap((i) => (i.kind === "product" ? [{ pid: i.pid, cycle: i.cycle, domain: i.domain }] : [])),
+      products: priced.lines.flatMap((l) =>
+        l.item.kind === "product"
+          ? [
+              {
+                pid: l.item.pid,
+                cycle: l.item.cycle,
+                domain: l.item.domain,
+                // only fields WHMCS defines for this product, never ids from the cookie alone
+                customfields: Object.fromEntries((l.fields ?? []).filter((fd) => fd.value).map((fd) => [fd.id, fd.value])),
+              },
+            ]
+          : [],
+      ),
       domains: priced.cart.items.flatMap((i) => (i.kind === "domain" ? [{ domain: i.domain, type: i.type, years: i.years }] : [])),
     });
   } catch (e) {

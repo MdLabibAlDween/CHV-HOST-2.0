@@ -58,6 +58,13 @@ function sendWelcomeEmail(clientId: number) {
   );
 }
 
+/** AddOrder wants customfields[i] as base64(PHP serialize(array(fieldid => value))). */
+function phpSerializeB64(values: Record<number, string>): string {
+  const entries = Object.entries(values);
+  const body = entries.map(([k, v]) => `i:${Number(k)};s:${Buffer.byteLength(v, "utf8")}:"${v}";`).join("");
+  return Buffer.from(`a:${entries.length}:{${body}}`, "utf8").toString("base64");
+}
+
 async function clientIdByEmail(email: string): Promise<number | null> {
   const found = await whmcs<{ clients?: unknown }>("GetClients", { search: email, limitnum: 10 });
   const c = list<{ id?: number | string; email?: string }>(found.clients, "client").find((x) => String(x.email).toLowerCase() === email.toLowerCase());
@@ -216,6 +223,7 @@ export const whmcsBackend: Backend = {
       params[`pid[${i}]`] = p.pid;
       params[`billingcycle[${i}]`] = p.cycle;
       if (p.domain) params[`domain[${i}]`] = p.domain;
+      if (p.customfields && Object.keys(p.customfields).length) params[`customfields[${i}]`] = phpSerializeB64(p.customfields);
     });
     const offset = input.products.length;
     input.domains.forEach((d, j) => {

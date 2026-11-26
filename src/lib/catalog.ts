@@ -26,6 +26,7 @@ interface RawProduct {
   stocklevel?: number | string;
   hidden?: number | string | boolean;
   pricing?: Record<string, Record<string, string>>;
+  customfields?: { customfield?: { id: number | string; name: string; required?: string }[] | { id: number | string; name: string; required?: string } };
 }
 
 interface RawCurrency {
@@ -68,6 +69,13 @@ function mapProduct(raw: RawProduct): Product {
     pricing,
     hidden: raw.hidden === true || raw.hidden === 1 || raw.hidden === "1",
     outOfStock: stock && Number(raw.stocklevel) <= 0,
+    fields: (() => {
+      const cf = raw.customfields?.customfield;
+      const list = Array.isArray(cf) ? cf : cf ? [cf] : [];
+      return list
+        .map((c) => ({ id: Number(c.id), name: String(c.name ?? "").trim(), required: Boolean(c.required) }))
+        .filter((c) => c.id > 0 && c.name);
+    })(),
   };
 }
 

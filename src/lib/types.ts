@@ -42,6 +42,14 @@ export interface Product {
   badge?: string;
   hidden?: boolean;
   outOfStock?: boolean;
+  /** WHMCS product custom fields the customer fills in when ordering (e.g. "OS") */
+  fields?: ProductField[];
+}
+
+export interface ProductField {
+  id: number;
+  name: string;
+  required: boolean;
 }
 
 export interface Catalog {
