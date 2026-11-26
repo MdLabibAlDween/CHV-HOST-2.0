@@ -70,10 +70,10 @@ async function registryStatus(domain: string): Promise<"available" | "unavailabl
   return null;
 }
 
-type TldRow = { register?: Record<string, string>; renew?: Record<string, string> };
+type TldRow = { register?: Record<string, string>; renew?: Record<string, string>; transfer?: Record<string, string> };
 
-/** 1-year BDT register and renew price for the domain's extension, from WHMCS (cached 1 hour). Null when not sold. */
-async function tldPrices(domain: string): Promise<{ price: number | null; renew: number | null }> {
+/** 1-year BDT register, renew and transfer price for the domain's extension, from WHMCS (cached 1 hour). Null when not sold. */
+async function tldPrices(domain: string): Promise<{ price: number | null; renew: number | null; transfer: number | null }> {
   try {
     const cat = await getRawCatalog();
     const currencyid = cat.currencies.find((c) => c.code === "BDT")?.id;
@@ -84,9 +84,9 @@ async function tldPrices(domain: string): Promise<{ price: number | null; renew:
       .sort((a, b) => b.length - a.length)[0];
     const row = tld ? r.pricing![tld] : undefined;
     const num = (v?: string) => (v !== undefined && Number(v) >= 0 ? Number(v) : null);
-    return { price: num(row?.register?.["1"]), renew: num(row?.renew?.["1"]) };
+    return { price: num(row?.register?.["1"]), renew: num(row?.renew?.["1"]), transfer: num(row?.transfer?.["1"]) };
   } catch {
-    return { price: null, renew: null };
+    return { price: null, renew: null, transfer: null };
   }
 }
 
