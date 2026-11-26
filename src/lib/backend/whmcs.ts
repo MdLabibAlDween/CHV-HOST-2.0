@@ -112,6 +112,9 @@ export const whmcsBackend: Backend = {
         currency: bdtId,
         language: "english",
         clientip: undefined,
+        // WHMCS sends the welcome email inside AddClient; its SMTP can take 5-40 s
+        // and the visitor is left waiting. Create the account first, mail later.
+        noemail: true,
       }, { timeoutMs: SLOW_MS });
       return { clientId: Number(r.clientid), email: input.email, name: `${input.firstname} ${input.lastname}`.trim() };
     } catch (e) {
