@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { checkCredentials, endSession, requireAdmin, startSession } from "@/lib/admin-auth";
-import { FAQ_CATEGORIES, getContent, saveContent, type SiteContent } from "@/lib/content";
+import { deleteLead, FAQ_CATEGORIES, getContent, saveContent, type SiteContent } from "@/lib/content";
 import { allow, clientIp } from "@/lib/rate-limit";
 
 export async function loginAction(_prev: string | null, form: FormData): Promise<string | null> {
@@ -118,4 +118,12 @@ export async function saveContentAction(form: FormData) {
   await saveContent(next);
   revalidatePath("/", "layout");
   redirect("/admin/content?saved=1");
+}
+
+export async function deleteLeadAction(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "id");
+  if (/^[A-Za-z0-9-]{1,64}$/.test(id)) await deleteLead(id);
+  revalidatePath("/admin/leads");
+  revalidatePath("/admin");
 }

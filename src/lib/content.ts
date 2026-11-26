@@ -233,9 +233,24 @@ export async function getLeads(): Promise<Lead[]> {
   }
 }
 
+/** one change to leads.json at a time, so a new message and a delete never overwrite each other */
+let leadsQueue: Promise<unknown> = Promise.resolve();
+function updateLeads(change: (all: Lead[]) => Lead[]): Promise<void> {
+  const run = leadsQueue.then(async () => {
+    const next = change(await getLeads()).slice(0, 5000);
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    const tmp = `${LEADS_FILE}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(next, null, 2), "utf8");
+    await fs.rename(tmp, LEADS_FILE);
+  });
+  leadsQueue = run.catch(() => undefined);
+  return run;
+}
+
 export async function addLead(lead: Lead): Promise<void> {
-  const all = await getLeads();
-  all.unshift(lead);
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  await fs.writeFile(LEADS_FILE, JSON.stringify(all.slice(0, 5000), null, 2), "utf8");
+  await updateLeads((all) => [lead, ...all]);
+}
+
+export async function deleteLead(id: string): Promise<void> {
+  await updateLeads((all) => all.filter((l) => l.id !== id));
 }
