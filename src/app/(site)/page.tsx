@@ -11,7 +11,8 @@ import { getCatalog } from "@/lib/catalog";
 import type { Catalog } from "@/lib/types";
 import { servicesWith } from "@/lib/services";
 
-export const revalidate = 900;
+// plans and prices come from WHMCS: refresh at most a minute after a change there
+export const revalidate = 60;
 
 function startingPrice(catalog: Catalog, gids: number[]): string | undefined {
   const cur = catalog.currencies.find((c) => c.code === "BDT") ?? catalog.currencies[0];

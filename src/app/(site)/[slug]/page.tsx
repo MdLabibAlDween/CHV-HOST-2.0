@@ -7,7 +7,8 @@ import { getProductsForPage } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
 import { SERVICES, servicesWith } from "@/lib/services";
 
-export const revalidate = 900;
+// plans and prices come from WHMCS: refresh at most a minute after a change there
+export const revalidate = 60;
 // unknown slugs get notFound() below; dynamicParams = false broke every service page (404) after revalidatePath("/", "layout")
 
 export function generateStaticParams() {

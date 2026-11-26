@@ -169,7 +169,8 @@ export const getRawCatalog = unstable_cache(
   },
   // bump when the Product shape changes, so an older cached copy is never reused
   ["whmcs-catalog-v2"],
-  { revalidate: 900, tags: ["catalog"] },
+  // one GetProducts call a minute at most, so WHMCS edits show on the site within about a minute
+  { revalidate: 60, tags: ["catalog"] },
 );
 
 /** Catalog with admin overlays (badge, tagline, hidden) applied. */

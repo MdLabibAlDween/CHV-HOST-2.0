@@ -57,7 +57,7 @@ export default async function Dashboard() {
             <Status ok={whmcsConfigured()} label={whmcsConfigured() ? "API credentials set" : "API credentials missing"} />
             <Status ok={live} label={live ? "Catalog synced" : catalog.products.length ? "Showing sample prices" : "No live catalog"} />
           </div>
-          {live ? <p className="mt-3 text-xs text-ink-dim">Last sync {dhaka(catalog.fetchedAt)} (Dhaka). Prices refresh every 15 minutes.</p> : null}
+          {live ? <p className="mt-3 text-xs text-ink-dim">Last sync {dhaka(catalog.fetchedAt)} (Dhaka). Prices refresh every minute.</p> : null}
           {catalog.error ? <div className="mt-4"><Notice tone="bad">Last sync failed: {catalog.error}</Notice></div> : null}
           {missing.length ? (
             <div className="mt-4">
@@ -96,7 +96,7 @@ export default async function Dashboard() {
 
       <Card
         title="Plans from WHMCS"
-        sub="Names, prices and features are edited in WHMCS; the site picks up changes within 15 minutes, or press Sync now. Untick a plan to hide it from the website (WHMCS's own Hidden setting is not visible to the website)."
+        sub="Names, prices and features are edited in WHMCS; the site picks up changes within about a minute, or press Sync now. Untick a plan to hide it from the website (WHMCS's own Hidden setting is not visible to the website)."
       >
         {groups.length ? (
           <form action={saveVisiblePlansAction}>

@@ -6,7 +6,8 @@ import { getCatalog } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
 import { servicesWith } from "@/lib/services";
 
-export const revalidate = 900;
+// plans and prices come from WHMCS: refresh at most a minute after a change there
+export const revalidate = 60;
 export const metadata: Metadata = { title: "Pricing", description: "Every CHV Host plan in one place, priced live from our billing system." };
 
 export default async function PricingPage() {
