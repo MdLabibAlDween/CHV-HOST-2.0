@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "../error-log";
 import { isPermissionError, isUnknownOutcome, whmcs, WhmcsError } from "../whmcs";
 import { getRawCatalog } from "../catalog";
 import {
@@ -45,6 +46,17 @@ function whmcsNow(): string {
 
 /** WHMCS actions that send email or provision services can take 20 s+; stay under nginx's 60 s limit. */
 const SLOW_MS = 45_000;
+
+/**
+ * AddClient runs with noemail (WHMCS's SMTP can take 5-40 s), so the welcome email is sent
+ * here in the background: the visitor is already in their account while it goes out.
+ * Needs "SendEmail" in the WHMCS API role; failures show on the admin error card.
+ */
+function sendWelcomeEmail(clientId: number) {
+  void whmcs("SendEmail", { messagename: "Client Signup Email", id: clientId }, { timeoutMs: 120_000 }).catch((e) =>
+    logError("welcome email", "welcome email not sent", `client ${clientId}: ${(e as Error).message}`),
+  );
+}
 
 async function clientIdByEmail(email: string): Promise<number | null> {
   const found = await whmcs<{ clients?: unknown }>("GetClients", { search: email, limitnum: 10 });
@@ -116,6 +128,7 @@ export const whmcsBackend: Backend = {
         // and the visitor is left waiting. Create the account first, mail later.
         noemail: true,
       }, { timeoutMs: SLOW_MS });
+      sendWelcomeEmail(Number(r.clientid));
       return { clientId: Number(r.clientid), email: input.email, name: `${input.firstname} ${input.lastname}`.trim() };
     } catch (e) {
       if (e instanceof BackendError) throw e;
@@ -127,6 +140,7 @@ export const whmcsBackend: Backend = {
           const ok = await this.login(input.email, input.password).catch(() => null);
           if (ok) {
             console.warn(`AddClient timed out but client ${ok.clientId} exists and the password matches`);
+            sendWelcomeEmail(ok.clientId);
             return ok;
           }
           await new Promise((r) => setTimeout(r, 2500));

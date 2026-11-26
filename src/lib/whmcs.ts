@@ -105,6 +105,7 @@ const PROBES: [string, Record<string, Param>][] = [
   ["GetTicket", { ticketid: 0 }],
   ["OpenTicket", { clientid: 0 }],
   ["AddTicketReply", { ticketid: 0 }],
+  ["SendEmail", { messagename: "Client Signup Email", id: 0 }],
   ["GetSupportDepartments", {}],
   ["DomainWhois", { domain: "" }],
 ];
