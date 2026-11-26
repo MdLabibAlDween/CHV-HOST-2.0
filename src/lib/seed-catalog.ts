@@ -14,7 +14,7 @@ const p = (pid: number, gid: number, name: string, bdt: number, features: string
   pricing: { BDT: { monthly: { amount: bdt, setup: 0 } } },
 });
 
-const base = ["Free SSL", "Daily backups", "cPanel + LiteSpeed"];
+const base = ["Free SSL", "cPanel + LiteSpeed"];
 
 export const seedCatalog: Catalog = {
   source: "seed",

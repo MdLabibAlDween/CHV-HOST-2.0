@@ -23,7 +23,6 @@ const SPECS = [
   ["CloudLinux isolation", "Your site's resources are kept separate from neighbours."],
   ["cPanel / WHM", "The control panel you already know."],
   ["DDoS protection", "Attack traffic is filtered before it reaches your site."],
-  ["Daily backups", "Files and databases, restorable from cPanel."],
 ];
 
 /** Abstract diagram of how traffic reaches a site: BDIX for local visitors, an uplink for the rest. */

@@ -152,7 +152,6 @@ export function Footer({ content }: { content: SiteContent }) {
           <div className="mt-10 flex flex-wrap gap-3">
             {[
               ["24/7", "Human support"],
-              ["7-day", "Money-back guarantee"],
               [content.stats.uptime, "Uptime target"],
             ].map(([v, l]) => (
               <div key={l} className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-2.5">

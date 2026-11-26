@@ -72,7 +72,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             <h2 className="sr-only">{service.title} plans</h2>
             <PlanGrid products={products} currencies={catalog.currencies} />
             <p className="mt-8 text-center text-xs text-ink-dim">
-              Prices in Taka, straight from our billing system. No setup fees unless shown. 7-day money-back on shared and reseller hosting.
+              Prices in Taka, straight from our billing system. No setup fees unless shown.
             </p>
           </>
         ) : (

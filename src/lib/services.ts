@@ -17,8 +17,8 @@ export const SERVICES: ServicePage[] = [
     title: "Web Hosting",
     short: "cPanel + LiteSpeed on NVMe",
     headline: "Fast cPanel hosting on NVMe.",
-    intro: "LiteSpeed web server, CloudLinux isolation and daily backups on every plan. Start small and upgrade any time.",
-    points: ["NVMe SSD storage", "LiteSpeed + LSCache", "CloudLinux isolation", "Free SSL on every site", "Daily backups", "Cloudflare CDN + DDoS protection"],
+    intro: "LiteSpeed web server and CloudLinux isolation on every plan. Start small and upgrade any time.",
+    points: ["NVMe SSD storage", "LiteSpeed + LSCache", "CloudLinux isolation", "Free SSL on every site", "Cloudflare CDN + DDoS protection"],
   },
   {
     slug: "bdix-hosting",
@@ -27,7 +27,7 @@ export const SERVICES: ServicePage[] = [
     short: "Local routes, lower ping in BD",
     headline: "Your site, one hop from your visitors.",
     intro: "BDIX connectivity keeps traffic inside Bangladesh for low latency, with an international uplink for everyone else.",
-    points: ["BDIX + international uplink", "NVMe SSD storage", "LiteSpeed web server", "Free SSL", "Daily backups", "Priority restore on Business"],
+    points: ["BDIX + international uplink", "NVMe SSD storage", "LiteSpeed web server", "Free SSL", "cPanel control panel"],
   },
   {
     slug: "turbo-hosting",
@@ -36,7 +36,7 @@ export const SERVICES: ServicePage[] = [
     short: "More CPU, LSCache tuned",
     headline: "Turbo plans for busy sites.",
     intro: "Up to 6x CPU with priority scheduling, tuned LiteSpeed cache and more NVMe space for WooCommerce and high-traffic sites.",
-    points: ["Up to 6x CPU", "Priority CPU scheduling", "LiteSpeed + LSCache", "NVMe SSD storage", "Advanced backups on Max", "Dedicated IP on Max"],
+    points: ["Up to 6x CPU", "Priority CPU scheduling", "LiteSpeed + LSCache", "NVMe SSD storage", "Dedicated IP on Max"],
   },
   {
     slug: "wordpress-hosting",
@@ -44,8 +44,8 @@ export const SERVICES: ServicePage[] = [
     title: "WordPress Hosting",
     short: "One-click WordPress, cached",
     headline: "WordPress, already tuned.",
-    intro: "One-click WordPress on LiteSpeed with LSCache, free SSL and daily backups.",
-    points: ["One-click WordPress", "LiteSpeed + LSCache", "Free SSL", "Daily backups", "Malware scanning", "Staging-friendly cPanel"],
+    intro: "One-click WordPress on LiteSpeed with LSCache and free SSL.",
+    points: ["One-click WordPress", "LiteSpeed + LSCache", "Free SSL", "Malware scanning", "Staging-friendly cPanel"],
   },
   {
     slug: "reseller-hosting",
@@ -81,7 +81,7 @@ export const SERVICES: ServicePage[] = [
     short: "We run the server for you",
     headline: "A VPS without the sysadmin work.",
     intro: "Our team handles updates, security and monitoring so you can focus on your application.",
-    points: ["OS and security updates", "Monitoring", "Backups", "Control panel on request", "Expert support", "BDIX connectivity"],
+    points: ["OS and security updates", "Monitoring", "Control panel on request", "Expert support", "BDIX connectivity"],
   },
   {
     slug: "dedicated-server",

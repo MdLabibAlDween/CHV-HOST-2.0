@@ -106,7 +106,7 @@ export const defaultContent: SiteContent = {
         eyebrow: "Cheap Hosting And VPS · 24/7 support",
         title: "Build faster.|Host smarter.",
         text: "Reliable, fast hosting and VPS in Bangladesh, powered by NVMe storage, LiteSpeed servers and friendly local support, at prices that make sense.",
-        bullets: ["Free SSL", "Daily backups", "7-day money-back"],
+        bullets: ["Free SSL", "NVMe storage", "24/7 support"],
         cta: "View plans",
         href: "/pricing",
         page: "web-hosting",
@@ -167,7 +167,6 @@ export const defaultContent: SiteContent = {
   migration: { enabled: true, eligible: "BDIX hosting and WordPress hosting plans" },
   faq: [
     { category: "Payments and billing", home: true, q: "Which payment methods can I use?", a: "bKash, Nagad, Rocket and Visa or Mastercard cards, paid securely through ZiniPay. Prices are in Taka (BDT)." },
-    { category: "Refunds and migration", home: true, q: "Is there a money-back guarantee?", a: "Yes. Shared and reseller hosting come with a 7-day money-back guarantee. VPS orders can be refunded pro-rata within the first 3 days." },
     { category: "BDIX hosting", home: true, q: "What is BDIX hosting and do I need it?", a: "BDIX is Bangladesh's local internet exchange. If most of your visitors are in Bangladesh, BDIX hosting keeps their traffic inside the country for lower latency. An international uplink serves everyone else." },
     { category: "Payments and billing", home: true, q: "Are there any setup fees?", a: "Any setup fee is shown on the plan and in your cart before you order. Most plans have none." },
     { category: "General hosting", home: true, q: "Which control panel do you use?", a: "Shared, WordPress, Turbo and BDIX hosting use cPanel with the LiteSpeed web server. Reseller plans include WHM." },
@@ -190,7 +189,7 @@ export const defaultContent: SiteContent = {
   legal: {
     terms: "",
     privacy: "",
-    refund: "# Money-back guarantee\n\nShared and reseller hosting come with a 7-day money-back guarantee.\n\n# VPS\n\nVPS orders can be refunded pro-rata within the first 3 days.\n\nTo request a refund, open a support ticket from your account.",
+    refund: "",
   },
 };
 

@@ -12,7 +12,7 @@ const STEPS = [
   "Configuring NVMe storage",
   "Activating SSL certificate",
   "Optimizing LiteSpeed cache",
-  "Configuring backup schedule",
+  "Enabling DDoS protection",
   "Deployment complete",
 ];
 const CMD = "chv deploy --plan business --region bdix";
@@ -71,7 +71,7 @@ export function HeroTerminal({ startingAt }: { startingAt?: string }) {
   }, [run]);
 
   return (
-    <div className="relative" role="img" aria-label="Illustration: a website being deployed on CHV Host, with SSL, NVMe storage, LiteSpeed and backups set up.">
+    <div className="relative" role="img" aria-label="Illustration: a website being deployed on CHV Host, with SSL, NVMe storage and LiteSpeed set up.">
       <div className="overflow-hidden rounded-3xl border border-white/10 bg-[color-mix(in_srgb,var(--surface)_92%,black)] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)]">
         {/* title bar */}
         <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-5 py-3.5">
@@ -127,7 +127,7 @@ export function HeroTerminal({ startingAt }: { startingAt?: string }) {
               ["BDIX", "Region"],
               ["NVMe", "Storage"],
               ["LiteSpeed", "Web server"],
-              ["Daily", "Backups"],
+              ["Free", "SSL"],
             ].map(([v, l]) => (
               <div key={l} className="bg-[color-mix(in_srgb,var(--surface)_92%,black)] px-1 py-3">
                 <p className="text-[13px] font-bold text-heading sm:text-sm">{v}</p>
@@ -141,7 +141,7 @@ export function HeroTerminal({ startingAt }: { startingAt?: string }) {
       {/* floating illustrative chips: desktop only, so nothing overlaps on phones */}
       <Chip className="-top-6 -left-8" icon="M3 12h4l3-7 4 14 3-7h4" tone="bg-good/15 text-good" title="Server health" sub="All checks passing" />
       <Chip className="top-1/2 -right-10" icon="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6zM9 12l2 2 4-4" tone="bg-primary/20 text-accent" title="SSL protected" sub="Free certificate" />
-      <Chip className="-bottom-7 left-6" icon="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" tone="bg-secondary/15 text-secondary" title="Backup complete" sub="Daily, restorable" />
+      <Chip className="-bottom-7 left-6" icon="M13 2 4 14h7l-1 8 9-12h-7z" tone="bg-secondary/15 text-secondary" title="LiteSpeed cache" sub="Pages served fast" />
       {startingAt ? (
         <div className="hero-float absolute -top-6 -right-4 hidden rounded-2xl border border-white/10 bg-surface/95 px-4 py-2.5 text-right shadow-xl sm:block" style={{ animationDelay: "-2s" }}>
           <span className="block text-[11px] text-ink-dim">Hosting from</span>

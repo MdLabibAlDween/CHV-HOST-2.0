@@ -170,7 +170,7 @@ interface GridItem {
 }
 
 const SERVICES_GRID: GridItem[] = [
-  { slug: "web-hosting", title: "Web Hosting", text: "Start or move your website to fast NVMe hosting with LiteSpeed and free SSL.", bullets: ["cPanel + LiteSpeed", "Free SSL and daily backups"], cta: "Get started", href: "/web-hosting", icon: ICON.server, art: ArtServer, tint: "from-primary/22", accent: "text-accent" },
+  { slug: "web-hosting", title: "Web Hosting", text: "Start or move your website to fast NVMe hosting with LiteSpeed and free SSL.", bullets: ["cPanel + LiteSpeed", "Free SSL on every site"], cta: "Get started", href: "/web-hosting", icon: ICON.server, art: ArtServer, tint: "from-primary/22", accent: "text-accent" },
   { slug: "domains", title: "Domain Names", text: "Find and register the perfect .com, .xyz or .shop name for your brand in minutes.", bullets: [".com, .net, .xyz and more", "Clear renewal prices"], cta: "Search domains", href: "/domains", icon: ICON.globe, art: ArtGlobe, tint: "from-secondary/18", accent: "text-secondary" },
   { slug: "bdix-hosting", title: "BDIX Hosting", text: "Local routes for visitors in Bangladesh, plus a global uplink.", bullets: ["Lower latency in BD", "International uplink"], cta: "View plans", href: "/bdix-hosting", icon: ICON.network, art: ArtNetwork, tint: "from-[#3b82f6]/18", accent: "text-[#60a5fa]" },
   { slug: "turbo-hosting", title: "Turbo Hosting", text: "More CPU and tuned LiteSpeed cache for busy sites and online shops.", bullets: ["Extra CPU and RAM", "LSCache tuned"], cta: "View plans", href: "/turbo-hosting", icon: ICON.bolt, art: ArtGauge, tint: "from-[#10b981]/16", accent: "text-[#34d399]" },
@@ -256,7 +256,6 @@ const WHY = [
   { icon: ICON.disk, title: "NVMe SSD storage", text: "Every plan runs on NVMe drives, several times faster than regular SSDs." },
   { icon: ICON.bolt, title: "LiteSpeed web server", text: "LiteSpeed and LSCache make PHP and WordPress sites load faster." },
   { icon: ICON.lock, title: "Free SSL", text: "HTTPS is enabled automatically on every website you host." },
-  { icon: ICON.backup, title: "Daily backups", text: "Your files and databases are backed up daily, restorable from cPanel." },
   { icon: ICON.shield, title: "DDoS protection", text: "Cloudflare CDN and DDoS protection keep your site online." },
   { icon: ICON.network, title: "BDIX connectivity", text: "Local routes inside Bangladesh, plus an international uplink." },
   { icon: ICON.panel, title: "cPanel included", text: "The control panel you already know, with one-click installers." },
@@ -284,7 +283,7 @@ export function WhyGrid() {
 
 /* ---------- infrastructure + payments strip ---------- */
 
-const INFRA = ["NVMe SSD", "LiteSpeed", "CloudLinux", "cPanel / WHM", "Cloudflare CDN", "DDoS protection", "Daily backups", "BDIX network"];
+const INFRA = ["NVMe SSD", "LiteSpeed", "CloudLinux", "cPanel / WHM", "Cloudflare CDN", "DDoS protection", "BDIX network"];
 
 export function InfraStrip() {
   return (
