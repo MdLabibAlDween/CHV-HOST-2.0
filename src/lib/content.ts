@@ -81,6 +81,11 @@ export interface SiteContent {
   groupMap: Record<string, number[]>;
   /** WHMCS pid -> marketing overlay */
   products: Record<string, ProductOverlay>;
+  /**
+   * WHMCS product ids not shown or sold on the website. WHMCS's own "Hidden" tick is not
+   * visible through its API, so plans are hidden here (admin dashboard, Plans from WHMCS).
+   */
+  hiddenPids: number[];
   /** redirect WHMCS client-area pages to chvhost.com (applied on the WHMCS side) */
   whmcsRedirect: boolean;
   /** legal pages, plain text; blank lines separate paragraphs, lines starting with # are headings */
@@ -167,6 +172,8 @@ export const defaultContent: SiteContent = {
   reviews: [],
   groupMap: seedGroupMap,
   products: {},
+  // 23 Bdix Vps/Rdp Custom and 34 Proxy IP are hidden in WHMCS (price on request)
+  hiddenPids: [23, 34],
   whmcsRedirect: true,
   legal: {
     terms: "",

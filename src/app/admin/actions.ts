@@ -134,3 +134,15 @@ export async function clearErrorsAction() {
   await clearErrors();
   revalidatePath("/admin");
 }
+
+/** "Show on website" ticks from the dashboard's Plans from WHMCS card. */
+export async function saveVisiblePlansAction(form: FormData) {
+  await requireAdmin();
+  const listed = form.getAll("pid").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const shown = new Set(form.getAll("show").map(Number));
+  const c = await getContent();
+  // keep hidden ids of products not listed right now (e.g. temporarily missing from WHMCS)
+  const keep = (c.hiddenPids ?? []).filter((id) => !listed.includes(id));
+  await saveContent({ ...c, hiddenPids: [...keep, ...listed.filter((id) => !shown.has(id))].sort((a, b) => a - b) });
+  revalidatePath("/", "layout");
+}

@@ -8,7 +8,7 @@ import { getContent } from "@/lib/content";
 import { SERVICES, serviceBySlug } from "@/lib/services";
 
 export const revalidate = 900;
-export const dynamicParams = false;
+// unknown slugs get notFound() below; dynamicParams = false broke every service page (404) after revalidatePath("/", "layout")
 
 export function generateStaticParams() {
   return SERVICES.map((s) => ({ slug: s.slug }));

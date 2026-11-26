@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getRawCatalog } from "@/lib/catalog";
-import { getLeads } from "@/lib/content";
+import { getContent, getLeads } from "@/lib/content";
 import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs";
 import { zinipayConfigured } from "@/lib/zinipay";
 import { listPayments } from "@/lib/payments";
 import { virtualizorCheck, virtualizorConfigured, virtualizorPanelUrl } from "@/lib/virtualizor";
-import { clearErrorsAction, syncNowAction } from "../actions";
+import { clearErrorsAction, saveVisiblePlansAction, syncNowAction } from "../actions";
 import { recentErrors } from "@/lib/error-log";
 import { SERVICES } from "@/lib/services";
 import { seedGroupMap } from "@/lib/seed-catalog";
@@ -18,7 +18,8 @@ export default async function Dashboard() {
   // the layout's check runs in parallel with this page, so check here before loading any data
   await requireAdmin();
   const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
-  const [vz, errors] = await Promise.all([virtualizorCheck(), recentErrors(15)]);
+  const [vz, errors, content] = await Promise.all([virtualizorCheck(), recentErrors(15), getContent()]);
+  const hidden = new Set(content.hiddenPids ?? []);
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;
   const newLeads = leads.filter((l) => Date.parse(l.at) > week).length;
@@ -93,18 +94,44 @@ export default async function Dashboard() {
         </Card>
       </div>
 
-      <Card title="Plans from WHMCS" sub="Read-only. Names, prices, features and visibility are edited in WHMCS; the site picks up changes within 15 minutes, or press Sync now.">
+      <Card
+        title="Plans from WHMCS"
+        sub="Names, prices and features are edited in WHMCS; the site picks up changes within 15 minutes, or press Sync now. Untick a plan to hide it from the website (WHMCS's own Hidden setting is not visible to the website)."
+      >
         {groups.length ? (
-          <ul className="divide-y divide-white/10 text-sm">
-            {groups.map(([gid, count, page]) => (
-              <li key={gid} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                <span className="text-ink">
-                  Group {gid} <span className="text-ink-dim">· {count} product{count === 1 ? "" : "s"}</span>
-                </span>
-                {page ? <span className="text-heading">{page}</span> : <span className="text-warn">Not on any page</span>}
-              </li>
-            ))}
-          </ul>
+          <form action={saveVisiblePlansAction}>
+            <div className="space-y-2">
+              {groups.map(([gid, count, page]) => (
+                <details key={gid} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm">
+                  <summary className="flex cursor-pointer items-center justify-between gap-3">
+                    <span className="text-ink">
+                      Group {gid} <span className="text-ink-dim">· {count} product{count === 1 ? "" : "s"}</span>
+                      {catalog.products.some((p) => p.gid === gid && hidden.has(p.pid)) ? (
+                        <span className="ml-2 text-xs text-warn">some hidden</span>
+                      ) : null}
+                    </span>
+                    {page ? <span className="text-heading">{page}</span> : <span className="text-warn">Not on any page</span>}
+                  </summary>
+                  <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {catalog.products
+                      .filter((p) => p.gid === gid)
+                      .map((p) => (
+                        <li key={p.pid}>
+                          <input type="hidden" name="pid" value={p.pid} />
+                          <label className="flex items-center gap-2 text-ink">
+                            <input type="checkbox" name="show" value={p.pid} defaultChecked={!hidden.has(p.pid)} className="h-4 w-4 accent-blue-600" />
+                            <span>
+                              {p.name} <span className="text-xs text-ink-dim">#{p.pid}</span>
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                  </ul>
+                </details>
+              ))}
+            </div>
+            <button className="btn btn-ghost mt-4 !py-2 text-sm">Save shown plans</button>
+          </form>
         ) : (
           <p className="text-sm text-ink-dim">No products loaded from WHMCS yet.</p>
         )}
