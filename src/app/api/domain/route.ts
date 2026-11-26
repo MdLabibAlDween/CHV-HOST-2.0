@@ -50,7 +50,7 @@ async function registryStatus(domain: string): Promise<"available" | "unavailabl
     try {
       const res = await fetch(base + encodeURIComponent(domain), {
         headers: { accept: "application/rdap+json, application/json" },
-        signal: AbortSignal.timeout(6_000),
+        signal: AbortSignal.timeout(8_000),
         cache: "no-store",
       });
       if (res.status === 404) return "available";
@@ -113,6 +113,11 @@ export async function GET(req: NextRequest) {
   }
   const [prices, direct] = await Promise.all([tldPrices(domain), registryStatus(domain)]);
   if (direct) return NextResponse.json({ domain, status: direct, ...prices });
+  // WHMCS reports every name in these extensions as taken, so never fall back to it:
+  // if the registry did not answer, let staff confirm instead of showing a false "taken"
+  if ((tldOf(domain) in RDAP || tldOf(domain) === "co") && prices.price != null) {
+    return NextResponse.json({ domain, status: "unknown", ...prices });
+  }
   try {
     const r = await whmcs<{ status: string }>("DomainWhois", { domain });
     return NextResponse.json({ domain, status: r.status === "available" ? "available" : "unavailable", ...prices });
