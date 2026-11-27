@@ -2,6 +2,8 @@ import "server-only";
 import { createHash, randomInt } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
+import fs from "node:fs/promises";
+import path from "node:path";
 
 /**
  * Virtualizor Admin API client (server only; the API key never reaches the browser).
@@ -186,8 +188,45 @@ export async function osTemplates(): Promise<OsTemplate[]> {
   } catch (e) {
     console.error("Virtualizor OS templates failed:", (e as Error).message);
   }
+  if (list.length) await saveLastOs(list);
+  else {
+    // Virtualizor unreachable or its API key changed: keep offering the last real list,
+    // so customers still pick an exact template name instead of typing one
+    list = await readLastOs();
+    osCache = { at: Date.now(), list };
+    return list;
+  }
   osCache = { at: Date.now(), list };
   return list;
+}
+
+const LAST_OS_FILE = path.join(process.cwd(), "data", "os-templates-last-good.json");
+
+async function saveLastOs(list: OsTemplate[]) {
+  try {
+    await fs.mkdir(path.dirname(LAST_OS_FILE), { recursive: true });
+    await fs.writeFile(LAST_OS_FILE, JSON.stringify(list), "utf8");
+  } catch (e) {
+    console.error("Could not save OS template list:", (e as Error).message);
+  }
+}
+
+async function readLastOs(): Promise<OsTemplate[]> {
+  try {
+    const list = JSON.parse(await fs.readFile(LAST_OS_FILE, "utf8")) as OsTemplate[];
+    return Array.isArray(list) ? list.filter((t) => t && typeof t.name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export const isWindowsTemplate = (t: { name: string; distro?: string }) => /^win/i.test(t.name) || /windows/i.test(t.distro ?? "");
+
+/** Windows RDP plans only offer Windows templates (when any exist); other plans get the full list. */
+export function templatesForPlan<T extends { name: string; distro?: string }>(list: T[], windowsOnly: boolean): T[] {
+  if (!windowsOnly) return list;
+  const win = list.filter(isWindowsTemplate);
+  return win.length ? win : list;
 }
 
 let checkCache: { at: number; result: { ok: true } | { ok: false; error: string } } | null = null;

@@ -9,7 +9,8 @@ import { DomainChoice } from "@/components/DomainChoice";
 import { inputCls } from "@/lib/ui-classes";
 import { Steps } from "@/components/Steps";
 import { ServerSetup } from "@/components/ServerSetup";
-import { osTemplates } from "@/lib/virtualizor";
+import { osTemplates, templatesForPlan } from "@/lib/virtualizor";
+import { getContent } from "@/lib/content";
 
 export const metadata: Metadata = { title: "Cart", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function CartPage() {
   const templates = lines.some((l) => l.server?.osFieldId)
     ? (await osTemplates()).map(({ name, label, distro }) => ({ name, label, distro }))
     : [];
+  const windowsGids = (await getContent()).groupMap["windows-rdp"] ?? [];
 
   return (
     <div className="relative mx-auto max-w-6xl px-4 pt-12 sm:px-6 lg:pt-16">
@@ -68,7 +70,7 @@ export default async function CartPage() {
                   {l.item.kind === "product" && l.server ? (
                     <ServerSetup
                       id={l.item.id}
-                      templates={templates}
+                      templates={templatesForPlan(templates, Boolean(product && windowsGids.includes(product.gid)))}
                       needsOs={Boolean(l.server.osFieldId)}
                       os={l.server.os}
                       hostname={l.server.hostname}

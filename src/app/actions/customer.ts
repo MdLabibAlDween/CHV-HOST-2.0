@@ -8,7 +8,8 @@ import { backend, BackendError } from "@/lib/backend";
 import { clearCart, DOMAIN_RE, HOSTNAME_RE, newId, priceCart, readCart, writeCart } from "@/lib/cart";
 import { getCatalog } from "@/lib/catalog";
 import { isServerProduct } from "@/lib/types";
-import { osTemplates } from "@/lib/virtualizor";
+import { osTemplates, templatesForPlan } from "@/lib/virtualizor";
+import { getContent } from "@/lib/content";
 import { endCustomerSession, getCustomer, requireCustomer, safeNext, startCustomerSession } from "@/lib/session";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { logError } from "@/lib/error-log";
@@ -185,7 +186,8 @@ export async function setServerSetupAction(_prev: FormState, form: FormData): Pr
   const fields = { ...(item.fields ?? {}) };
   if (osField) {
     const os = field(form, "os").slice(0, 120);
-    const templates = await osTemplates();
+    const windowsOnly = ((await getContent()).groupMap["windows-rdp"] ?? []).includes(product.gid);
+    const templates = templatesForPlan(await osTemplates(), windowsOnly);
     // with the live template list, only accept a real template name (the module needs an exact match)
     if (templates.length ? !templates.some((t) => t.name === os) : !/^[\p{L}\p{N} .,()+_/:-]{2,120}$/u.test(os)) {
       return { error: "Choose an operating system from the list." };
