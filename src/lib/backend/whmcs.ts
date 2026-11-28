@@ -465,6 +465,18 @@ export const whmcsBackend: Backend = {
     }
   },
 
+  async closeTicket(clientId, ticketId) {
+    const t = await this.ticket(clientId, ticketId);
+    if (!t) throw new BackendError("Ticket not found.");
+    if (t.status === "Closed") return;
+    try {
+      await whmcs("UpdateTicket", { ticketid: ticketId, status: "Closed" });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Closing tickets on the website is being set up. Reply asking us to close it and we will.", (e as Error).message);
+      throw new BackendError("We could not close this ticket. Please try again.", (e as Error).message);
+    }
+  },
+
   async updateProfile(clientId, input) {
     try {
       await whmcs("UpdateClient", { clientid: clientId, ...input }, { timeoutMs: SLOW_MS });

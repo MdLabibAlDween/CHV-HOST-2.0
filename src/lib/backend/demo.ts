@@ -224,6 +224,14 @@ export const demoBackend: Backend = {
     await save(store);
   },
 
+  async closeTicket(clientId, ticketId) {
+    const store = await load();
+    const t = store.tickets.find((x) => x.id === ticketId && x.clientId === clientId);
+    if (!t) throw new BackendError("Ticket not found.");
+    t.status = "Closed";
+    await save(store);
+  },
+
   async updateProfile(clientId, input) {
     const store = await load();
     const c = store.clients.find((x) => x.id === clientId);

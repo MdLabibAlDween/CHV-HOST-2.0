@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { backend, BackendError } from "@/lib/backend";
 import { requireCustomer } from "@/lib/session";
 import { fmtDate, PageTitle, StatusBadge } from "@/components/PortalUi";
-import { TicketReplyForm } from "@/components/AccountForms";
+import { CloseTicketButton, TicketReplyForm } from "@/components/AccountForms";
 
 export const metadata = { title: "Support ticket", robots: { index: false } };
 
@@ -33,7 +33,10 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         ← All tickets
       </Link>
       <PageTitle title={t.subject}>
-        <StatusBadge status={t.status} />
+        <div className="flex items-center gap-3">
+          <StatusBadge status={t.status} />
+          {t.status === "Closed" ? null : <CloseTicketButton ticketId={t.id} />}
+        </div>
       </PageTitle>
       <p className="-mt-4 mb-6 text-sm text-ink-dim">
         #{t.tid} · {t.department}

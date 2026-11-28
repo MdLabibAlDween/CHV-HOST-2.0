@@ -349,6 +349,20 @@ export async function replyTicketAction(_prev: FormState, form: FormData): Promi
   return { ok: "Reply sent. We will answer here and by email." };
 }
 
+export async function closeTicketAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const customer = await requireCustomer("/account/tickets");
+  const ticketId = Number(field(form, "ticket"));
+  if (!Number.isInteger(ticketId) || ticketId <= 0) return { error: "Ticket not found." };
+  try {
+    await backend().closeTicket(customer.clientId, ticketId);
+  } catch (e) {
+    return { error: friendly(e, "closeTicket") };
+  }
+  revalidatePath(`/account/tickets/${ticketId}`);
+  revalidatePath("/account/tickets");
+  return { ok: "Ticket closed." };
+}
+
 /* ---------- profile and password ---------- */
 
 const profileSchema = z.object({

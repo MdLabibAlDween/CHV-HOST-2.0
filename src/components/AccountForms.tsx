@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { forgotPasswordAction, replyTicketAction, sendResetForMeAction, updateProfileAction } from "@/app/actions/customer";
+import { closeTicketAction, forgotPasswordAction, replyTicketAction, sendResetForMeAction, updateProfileAction } from "@/app/actions/customer";
 import { DIVISIONS, FormMessage, inputCls } from "./AuthForms";
 import type { ClientDetails } from "@/lib/backend/types";
 
@@ -102,6 +102,31 @@ export function TicketReplyForm({ ticketId }: { ticketId: number }) {
       <button disabled={pending} className="btn btn-primary disabled:opacity-60">
         {pending ? "Sending…" : "Send reply"}
       </button>
+    </form>
+  );
+}
+
+export function CloseTicketButton({ ticketId }: { ticketId: number }) {
+  const [state, action, pending] = useActionState(closeTicketAction, null);
+  const router = useRouter();
+  useEffect(() => {
+    if (state?.ok) router.refresh();
+  }, [state, router]);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!window.confirm("Close this ticket? You can open a new one any time.")) return;
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="flex flex-col items-end gap-2"
+    >
+      <input type="hidden" name="ticket" value={ticketId} />
+      <button disabled={pending} className="btn btn-ghost border border-line text-sm disabled:opacity-60">
+        {pending ? "Closing…" : "Close ticket"}
+      </button>
+      {state?.error ? <p role="alert" className="text-xs text-bad">{state.error}</p> : null}
     </form>
   );
 }

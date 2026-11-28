@@ -195,6 +195,7 @@ export interface Backend {
   /** returns null when the ticket does not belong to this client */
   ticket(clientId: number, ticketId: number): Promise<TicketThread | null>;
   replyTicket(clientId: number, ticketId: number, message: string): Promise<void>;
+  closeTicket(clientId: number, ticketId: number): Promise<void>;
   updateProfile(clientId: number, input: ProfileUpdate): Promise<void>;
   /** starts the billing system's password reset email; silent when the email is unknown */
   resetPassword(email: string): Promise<void>;
