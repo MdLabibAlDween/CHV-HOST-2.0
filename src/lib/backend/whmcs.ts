@@ -386,7 +386,7 @@ export const whmcsBackend: Backend = {
   },
 
   async tickets(clientId) {
-    const r = await whmcs<{ tickets?: unknown }>("GetTickets", { clientid: clientId, limitnum: 100 });
+    const r = await whmcs<{ tickets?: unknown }>("GetTickets", { clientid: clientId, limitnum: 100, ignore_dept_assignments: true });
     return list<Record<string, unknown>>(r.tickets, "ticket").map((t) => ({
       id: num(t.id),
       tid: s(t.tid),
@@ -398,7 +398,7 @@ export const whmcsBackend: Backend = {
   },
 
   async departments() {
-    const r = await whmcs<{ departments?: unknown }>("GetSupportDepartments", {}, { revalidate: 3600 });
+    const r = await whmcs<{ departments?: unknown }>("GetSupportDepartments", { ignore_dept_assignments: true }, { revalidate: 300 });
     return list<Record<string, unknown>>(r.departments, "department").map((d) => ({ id: num(d.id), name: s(d.name) }));
   },
 
@@ -408,8 +408,10 @@ export const whmcsBackend: Backend = {
       const r = await whmcs<{ tid: string }>("OpenTicket", { clientid: clientId, deptid: deptId, subject, message, markdown: true }, { timeoutMs: SLOW_MS });
       return { tid: s(r.tid) };
     } catch (e) {
+      // WHMCS can save the ticket and still report an error (eg its notification email failed)
+      const first = (await this.tickets(clientId).catch(() => [])).find((t) => !known.has(t.id) && t.subject === subject);
+      if (first) return { tid: first.tid };
       if (!isUnknownOutcome(e)) throw e;
-      // it may have been opened while WHMCS was sending the emails
       for (let i = 0; i < 4; i++) {
         const created = (await this.tickets(clientId).catch(() => [])).find((t) => !known.has(t.id) && t.subject === subject);
         if (created) return { tid: created.tid };
@@ -449,9 +451,13 @@ export const whmcsBackend: Backend = {
     const t = await this.ticket(clientId, ticketId);
     if (!t) throw new BackendError("Ticket not found.");
     if (t.status === "Closed") throw new BackendError("This ticket is closed. Please open a new one.");
+    const before = t.messages.length;
     try {
       await whmcs("AddTicketReply", { ticketid: ticketId, clientid: clientId, message, markdown: true }, { timeoutMs: SLOW_MS });
     } catch (e) {
+      // the reply may be saved even though WHMCS reported an error (eg its notification email failed)
+      const after = await this.ticket(clientId, ticketId).catch(() => null);
+      if (after && after.messages.length > before) return;
       if (isUnknownOutcome(e)) {
         throw new BackendError("Your reply is taking longer than usual and may already be sent. Please refresh the page before sending it again.", (e as Error).message);
       }
