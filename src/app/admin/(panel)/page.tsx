@@ -122,6 +122,7 @@ export default async function Dashboard() {
                             <input type="checkbox" name="show" value={p.pid} defaultChecked={!hidden.has(p.pid)} className="h-4 w-4 accent-blue-600" />
                             <span>
                               {p.name} <span className="text-xs text-ink-dim">#{p.pid}</span>
+                              {p.hidden ? <span className="ml-1 text-xs text-warn">· Hidden in WHMCS, untick Hidden there too</span> : null}
                             </span>
                           </label>
                         </li>

@@ -177,5 +177,7 @@ export async function saveVisiblePlansAction(form: FormData) {
   // keep hidden ids of products not listed right now (e.g. temporarily missing from WHMCS)
   const keep = (c.hiddenPids ?? []).filter((id) => !listed.includes(id));
   await saveContent({ ...c, hiddenPids: [...keep, ...listed.filter((id) => !shown.has(id))].sort((a, b) => a - b) });
+  // drop cached plan lists and pages so a shown plan is back on the site straight away
+  revalidateTag("catalog");
   revalidatePath("/", "layout");
 }
