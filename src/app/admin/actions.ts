@@ -168,3 +168,19 @@ export async function clearErrorsAction() {
   revalidatePath("/admin");
 }
 
+
+/** Plan visibility: show or hide one WHMCS plan on the website. */
+export async function setPlanHiddenAction(form: FormData) {
+  await requireAdmin();
+  const pid = Number(form.get("pid"));
+  const hide = form.get("hide") === "1";
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  const c = await getContent();
+  const set = new Set(c.hiddenPlans ?? []);
+  if (hide) set.add(pid);
+  else set.delete(pid);
+  await saveContent({ ...c, hiddenPlans: [...set].sort((x, y) => x - y) });
+  // drop the cached plan list and every page, so the change shows on the site at once
+  revalidateTag("catalog");
+  revalidatePath("/", "layout");
+}

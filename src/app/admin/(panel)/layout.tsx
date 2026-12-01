@@ -19,6 +19,7 @@ const NAV: ([string, string, string] | [null, string])[] = [
   ["/admin/content/reviews", "Reviews", "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"],
   ["/admin/content/settings", "Site settings", "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"],
   [null, "Business"],
+  ["/admin/plans", "Plan visibility", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
   ["/admin/payments", "Payments", "M3 7h18v10H3zM3 11h18M7 15h3"],
   ["/admin/leads", "Leads", "M4 5h16v11H8l-4 4zM8 9h8M8 12h5"],
 ];

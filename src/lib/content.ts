@@ -87,6 +87,8 @@ export interface SiteContent {
    * visible through its API, so plans are hidden here (admin dashboard, Plans from WHMCS).
    */
   hiddenPids: number[];
+  /** WHMCS product ids hidden from the website (admin, Plan visibility). */
+  hiddenPlans: number[];
   /** redirect WHMCS client-area pages to chvhost.com (applied on the WHMCS side) */
   whmcsRedirect: boolean;
   /** legal pages, plain text; blank lines separate paragraphs, lines starting with # are headings */
@@ -178,6 +180,7 @@ export const defaultContent: SiteContent = {
   products: {},
   // hidden in WHMCS: 9 Wordpress Corporate, 13 BusinessResell (replaced by the 2026-11 price list), 23 Bdix Vps/Rdp Custom and 34 Proxy IP (price on request)
   hiddenPids: [9, 13, 23, 34],
+  hiddenPlans: [],
   whmcsRedirect: true,
   services: {},
   homeText: {
