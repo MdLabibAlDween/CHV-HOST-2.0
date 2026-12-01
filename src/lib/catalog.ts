@@ -181,7 +181,7 @@ export async function getCatalog(): Promise<Catalog> {
       const o = content.products[String(p.pid)] ?? {};
       return { ...p, badge: o.badge || p.badge, tagline: o.tagline || p.tagline, hidden: Boolean(p.hidden || o.hidden) };
     })
-    .filter((p) => !p.hidden && !(content.hiddenPids ?? []).includes(p.pid));
+    .filter((p) => !p.hidden);
   return { ...raw, products };
 }
 

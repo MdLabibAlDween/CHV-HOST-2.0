@@ -6,7 +6,7 @@ import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs
 import { zinipayConfigured } from "@/lib/zinipay";
 import { listPayments } from "@/lib/payments";
 import { virtualizorCheck, virtualizorConfigured, virtualizorPanelUrl } from "@/lib/virtualizor";
-import { clearErrorsAction, saveVisiblePlansAction, syncNowAction } from "../actions";
+import { clearErrorsAction, syncNowAction } from "../actions";
 import { recentErrors } from "@/lib/error-log";
 import { SERVICES } from "@/lib/services";
 import { seedGroupMap } from "@/lib/seed-catalog";
@@ -19,7 +19,6 @@ export default async function Dashboard() {
   await requireAdmin();
   const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
   const [vz, errors, content] = await Promise.all([virtualizorCheck(), recentErrors(15), getContent()]);
-  const hidden = new Set(content.hiddenPids ?? []);
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;
   const newLeads = leads.filter((l) => Date.parse(l.at) > week).length;
@@ -96,19 +95,16 @@ export default async function Dashboard() {
 
       <Card
         title="Plans from WHMCS"
-        sub="Names, prices and features are edited in WHMCS; the site picks up changes within about a minute, or press Sync now. Untick a plan to hide it from the website (WHMCS's own Hidden setting is not visible to the website)."
+        sub="Names, prices and features are edited in WHMCS; the site picks up changes within about a minute, or press Sync now. Every WHMCS plan is shown; to hide one, tick Hidden on it in WHMCS."
       >
         {groups.length ? (
-          <form action={saveVisiblePlansAction}>
+          <div>
             <div className="space-y-2">
               {groups.map(([gid, count, page]) => (
                 <details key={gid} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm">
                   <summary className="flex cursor-pointer items-center justify-between gap-3">
                     <span className="text-ink">
                       Group {gid} <span className="text-ink-dim">· {count} product{count === 1 ? "" : "s"}</span>
-                      {catalog.products.some((p) => p.gid === gid && hidden.has(p.pid)) ? (
-                        <span className="ml-2 text-xs text-warn">some hidden</span>
-                      ) : null}
                     </span>
                     {page ? <span className="text-heading">{page}</span> : <span className="text-warn">Not on any page</span>}
                   </summary>
@@ -117,22 +113,19 @@ export default async function Dashboard() {
                       .filter((p) => p.gid === gid)
                       .map((p) => (
                         <li key={p.pid}>
-                          <input type="hidden" name="pid" value={p.pid} />
-                          <label className="flex items-center gap-2 text-ink">
-                            <input type="checkbox" name="show" value={p.pid} defaultChecked={!hidden.has(p.pid)} className="h-4 w-4 accent-blue-600" />
+                          <span className="flex items-center gap-2 text-ink">
                             <span>
                               {p.name} <span className="text-xs text-ink-dim">#{p.pid}</span>
-                              {p.hidden ? <span className="ml-1 text-xs text-warn">· Hidden in WHMCS, untick Hidden there too</span> : null}
+                              {p.hidden ? <span className="ml-1 text-xs text-warn">· Hidden in WHMCS (not on the site)</span> : null}
                             </span>
-                          </label>
+                          </span>
                         </li>
                       ))}
                   </ul>
                 </details>
               ))}
             </div>
-            <button className="btn btn-ghost mt-4 !py-2 text-sm">Save shown plans</button>
-          </form>
+          </div>
         ) : (
           <p className="text-sm text-ink-dim">No products loaded from WHMCS yet.</p>
         )}
