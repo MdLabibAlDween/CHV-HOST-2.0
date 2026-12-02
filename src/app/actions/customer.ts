@@ -315,6 +315,91 @@ export async function placeOrderAction(_prev: FormState, form: FormData): Promis
   redirect(result.invoiceId ? `/account/invoices/${result.invoiceId}?new=1` : "/account?ordered=1");
 }
 
+/* ---------- domains ---------- */
+
+/** EPP codes are shown once, so they travel back with the action result instead of the URL. */
+export type DomainEppState = { error?: string; code?: string } | null;
+
+function domainIdFrom(form: FormData): number | null {
+  const id = Number(field(form, "domain"));
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export async function updateDomainNameserversAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = domainIdFrom(form);
+  const customer = await requireCustomer(id ? `/account/domains/${id}` : "/account/domains");
+  if (!id) return { error: "Domain not found." };
+  const ns = [1, 2, 3, 4, 5]
+    .map((n) => field(form, `ns${n}`).toLowerCase().replace(/\.$/, ""))
+    .filter(Boolean);
+  if (ns.length < 2) return { error: "Enter at least two nameservers, like ns1.example.com and ns2.example.com." };
+  if (ns.some((n) => !DOMAIN_RE.test(n))) return { error: "Enter nameservers as hostnames, like ns1.example.com (no spaces or IP addresses)." };
+  try {
+    await backend().updateDomainNameservers(customer.clientId, id, ns);
+  } catch (e) {
+    return { error: friendly(e, "updateDomainNameservers") };
+  }
+  revalidatePath(`/account/domains/${id}`);
+  return { ok: "Nameservers saved. Changes can take a few hours to spread across the internet." };
+}
+
+export async function updateDomainLockAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = domainIdFrom(form);
+  const customer = await requireCustomer(id ? `/account/domains/${id}` : "/account/domains");
+  if (!id) return { error: "Domain not found." };
+  const locked = field(form, "locked") === "1";
+  try {
+    await backend().updateDomainLock(customer.clientId, id, locked);
+  } catch (e) {
+    return { error: friendly(e, "updateDomainLock") };
+  }
+  revalidatePath(`/account/domains/${id}`);
+  return { ok: locked ? "Registrar lock is on. The domain cannot be transferred out without unlocking it first." : "Registrar lock is off. You can now transfer the domain to another registrar." };
+}
+
+export async function updateDomainAutoRenewAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = domainIdFrom(form);
+  const customer = await requireCustomer(id ? `/account/domains/${id}` : "/account/domains");
+  if (!id) return { error: "Domain not found." };
+  const autoRenew = field(form, "autoRenew") === "1";
+  try {
+    await backend().updateDomainAutoRenew(customer.clientId, id, autoRenew);
+  } catch (e) {
+    return { error: friendly(e, "updateDomainAutoRenew") };
+  }
+  revalidatePath(`/account/domains/${id}`);
+  return { ok: autoRenew ? "Auto-renew is on. We will invoice you before the domain expires." : "Auto-renew is off. Remember to renew before the expiry date or the domain will lapse." };
+}
+
+export async function toggleDomainIdProtectAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = domainIdFrom(form);
+  const customer = await requireCustomer(id ? `/account/domains/${id}` : "/account/domains");
+  if (!id) return { error: "Domain not found." };
+  const enabled = field(form, "enabled") === "1";
+  try {
+    await backend().toggleDomainIdProtect(customer.clientId, id, enabled);
+  } catch (e) {
+    return { error: friendly(e, "toggleDomainIdProtect") };
+  }
+  revalidatePath(`/account/domains/${id}`);
+  return { ok: enabled ? "ID protection is on. Your personal details are hidden from the public WHOIS." : "ID protection is off. Your registrant details may now be visible in the public WHOIS." };
+}
+
+export async function requestDomainEppAction(_prev: DomainEppState, form: FormData): Promise<DomainEppState> {
+  const id = domainIdFrom(form);
+  const customer = await requireCustomer(id ? `/account/domains/${id}` : "/account/domains");
+  if (!id) return { error: "Domain not found." };
+  if (!allow(`epp:${customer.clientId}`, 5, 60 * 60_000)) return { error: "Too many EPP requests. Please wait a little and check your email." };
+  try {
+    const code = await backend().domainEpp(customer.clientId, id);
+    return code
+      ? { code }
+      : { code: "" };
+  } catch (e) {
+    return { error: friendly(e, "domainEpp") };
+  }
+}
+
 /* ---------- support ---------- */
 
 export async function openTicketAction(_prev: FormState, form: FormData): Promise<FormState> {

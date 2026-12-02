@@ -6,6 +6,8 @@ import {
   BackendError,
   type Backend,
   type ClientDetails,
+  type Domain,
+  type DomainContactSet,
   type Invoice,
   type InvoiceSummary,
   type LoginResult,
@@ -91,6 +93,49 @@ interface RawClient {
 async function clientRaw(clientId: number): Promise<RawClient> {
   const r = await whmcs<{ client?: RawClient } & RawClient>("GetClientsDetails", { clientid: clientId, stats: false });
   return r.client ?? r;
+}
+
+function mapDomain(d: Record<string, unknown>): Domain {
+  return {
+    id: num(d.id),
+    domain: s(d.domainname),
+    status: s(d.status),
+    expiryDate: s(d.expirydate),
+    nextDueDate: s(d.nextduedate),
+    registrationDate: s(d.regdate),
+    registrar: s(d.registrar),
+    // WHMCS stores "Do Not Renew"; the customer-facing switch is the opposite.
+    autoRenew: !num(d.donotrenew),
+    idProtection: Boolean(num(d.idprotection)),
+    dnsManagement: Boolean(num(d.dnsmanagement)),
+    emailForwarding: Boolean(num(d.emailforwarding)),
+    recurringAmount: num(d.recurringamount),
+    regPeriod: num(d.regperiod),
+  };
+}
+
+/** Fetch a domain only when it belongs to this client, so ids from a form cannot reach another account. */
+async function ownedDomain(clientId: number, domainId: number): Promise<Record<string, unknown> | null> {
+  const r = await whmcs<{ domains?: unknown }>("GetClientsDomains", { clientid: clientId, domainid: domainId, limitnum: 1 });
+  return list<Record<string, unknown>>(r.domains, "domain").find((d) => num(d.id) === domainId) ?? null;
+}
+
+function domainActionError(e: unknown, what: "read" | "update" | "request"): never {
+  if (e instanceof BackendError) throw e;
+  const detail = (e as Error).message;
+  if (isPermissionError(e)) {
+    throw new BackendError("Domain management is not enabled yet. Please contact support and we will finish setting it up.", detail);
+  }
+  if (/not supported|unsupported|not available|no registrar|registrar function/i.test(detail)) {
+    throw new BackendError("Your registrar does not support this from the website. Please use the full domain manager in the billing area.", detail);
+  }
+  const message =
+    what === "read"
+      ? "We could not read this from the registrar just now. Please refresh in a minute or contact support."
+      : what === "request"
+        ? "We could not request this from the registrar just now. Please try again or contact support."
+        : "We could not update this domain just now. Please try again or contact support.";
+  throw new BackendError(message, detail);
 }
 
 async function currencyIdFor(code: string): Promise<number | undefined> {
@@ -376,13 +421,112 @@ export const whmcsBackend: Backend = {
 
   async domains(clientId) {
     const r = await whmcs<{ domains?: unknown }>("GetClientsDomains", { clientid: clientId, limitnum: 200 });
-    return list<Record<string, unknown>>(r.domains, "domain").map((d) => ({
-      id: num(d.id),
-      domain: s(d.domainname),
-      status: s(d.status),
-      expiryDate: s(d.expirydate),
-      nextDueDate: s(d.nextduedate),
-    }));
+    return list<Record<string, unknown>>(r.domains, "domain").map(mapDomain);
+  },
+
+  async domain(clientId, domainId) {
+    const d = await ownedDomain(clientId, domainId);
+    return d ? mapDomain(d) : null;
+  },
+
+  async domainNameservers(clientId, domainId) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      const r = await whmcs<Record<string, unknown>>("DomainGetNameservers", { domainid: domainId }, { timeoutMs: SLOW_MS });
+      return [r.ns1, r.ns2, r.ns3, r.ns4, r.ns5].map(s).filter(Boolean);
+    } catch (e) {
+      domainActionError(e, "read");
+    }
+  },
+
+  async updateDomainNameservers(clientId, domainId, nameservers) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    const clean = nameservers.map((n) => n.trim().toLowerCase()).filter(Boolean);
+    if (clean.length < 2) throw new BackendError("Enter at least two nameservers, like ns1.example.com and ns2.example.com.");
+    try {
+      await whmcs(
+        "DomainUpdateNameservers",
+        { domainid: domainId, ns1: clean[0], ns2: clean[1], ns3: clean[2], ns4: clean[3], ns5: clean[4] },
+        { timeoutMs: SLOW_MS },
+      );
+    } catch (e) {
+      domainActionError(e, "update");
+    }
+  },
+
+  async domainLock(clientId, domainId) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      const r = await whmcs<{ lockstatus?: unknown }>("DomainGetLockingStatus", { domainid: domainId }, { timeoutMs: SLOW_MS });
+      const v = s(r.lockstatus).toLowerCase();
+      if (/^(locked|true|1|on)$/.test(v)) return "locked";
+      if (/^(unlocked|false|0|off)$/.test(v)) return "unlocked";
+      return "unknown";
+    } catch (e) {
+      domainActionError(e, "read");
+    }
+  },
+
+  async updateDomainLock(clientId, domainId, locked) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      await whmcs("DomainUpdateLockingStatus", { domainid: domainId, lockstatus: locked ? 1 : 0 }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      domainActionError(e, "update");
+    }
+  },
+
+  async domainContacts(clientId, domainId) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      const r = await whmcs<Record<string, unknown>>("DomainGetWhoisInfo", { domainid: domainId }, { timeoutMs: SLOW_MS });
+      const out: DomainContactSet = {};
+      for (const [apiKey, key] of [
+        ["Registrant", "registrant"],
+        ["Admin", "admin"],
+        ["Technical", "technical"],
+        ["Tech", "technical"],
+        ["Billing", "billing"],
+      ] as const) {
+        const raw = r[apiKey];
+        if (raw && typeof raw === "object") out[key] = Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, s(v)]));
+      }
+      return Object.keys(out).length ? out : null;
+    } catch (e) {
+      domainActionError(e, "read");
+    }
+  },
+
+  async domainEpp(clientId, domainId) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      const r = await whmcs<{ eppcode?: unknown }>("DomainRequestEPP", { domainid: domainId }, { timeoutMs: SLOW_MS });
+      const code = s(r.eppcode).trim();
+      // WHMCS may encode the code for HTML display
+      return code
+        ? code.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+        : null;
+    } catch (e) {
+      domainActionError(e, "request");
+    }
+  },
+
+  async updateDomainAutoRenew(clientId, domainId, autoRenew) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      await whmcs("UpdateClientDomain", { domainid: domainId, donotrenew: autoRenew ? 0 : 1 });
+    } catch (e) {
+      domainActionError(e, "update");
+    }
+  },
+
+  async toggleDomainIdProtect(clientId, domainId, enabled) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      await whmcs("DomainToggleIdProtect", { domainid: domainId, idprotect: enabled ? 1 : 0 }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      domainActionError(e, "update");
+    }
   },
 
   async tickets(clientId) {

@@ -108,6 +108,14 @@ const PROBES: [string, Record<string, Param>][] = [
   ["SendEmail", { messagename: "Client Signup Email", id: 0 }],
   ["GetSupportDepartments", {}],
   ["DomainWhois", { domain: "" }],
+  ["DomainGetNameservers", { domainid: 0 }],
+  ["DomainUpdateNameservers", { domainid: 0, ns1: "ns1.invalid", ns2: "ns2.invalid" }],
+  ["DomainGetLockingStatus", { domainid: 0 }],
+  ["DomainUpdateLockingStatus", { domainid: 0, lockstatus: 1 }],
+  ["DomainGetWhoisInfo", { domainid: 0 }],
+  ["DomainRequestEPP", { domainid: 0 }],
+  ["DomainToggleIdProtect", { domainid: 0, idprotect: 1 }],
+  ["UpdateClientDomain", { domainid: 0 }],
 ];
 
 /** Returns the API actions the role does not allow yet (AddClient is not probed: it is used at sign-up). */

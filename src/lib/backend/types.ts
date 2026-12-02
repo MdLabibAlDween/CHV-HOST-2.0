@@ -125,7 +125,19 @@ export interface Domain {
   status: string;
   expiryDate: string;
   nextDueDate: string;
+  registrationDate: string;
+  registrar: string;
+  /** auto-renew is on unless WHMCS has "Do Not Renew" set */
+  autoRenew: boolean;
+  idProtection: boolean;
+  dnsManagement: boolean;
+  emailForwarding: boolean;
+  recurringAmount: number;
+  regPeriod: number;
 }
+
+/** WHOIS contact sets returned by the registrar. Keys are human-readable field names. */
+export type DomainContactSet = Partial<Record<"registrant" | "admin" | "technical" | "billing", Record<string, string>>>;
 
 export interface Ticket {
   id: number;
@@ -189,6 +201,20 @@ export interface Backend {
   /** the service's login password (root password for servers); null when not the client's or none set */
   servicePassword(clientId: number, serviceId: number): Promise<string | null>;
   domains(clientId: number): Promise<Domain[]>;
+  /** one domain, only when it belongs to this client */
+  domain(clientId: number, domainId: number): Promise<Domain | null>;
+  /** current nameservers from the registrar; empty when the registrar has none */
+  domainNameservers(clientId: number, domainId: number): Promise<string[]>;
+  updateDomainNameservers(clientId: number, domainId: number, nameservers: string[]): Promise<void>;
+  /** "locked", "unlocked", or "unknown" when the registrar cannot report it */
+  domainLock(clientId: number, domainId: number): Promise<"locked" | "unlocked" | "unknown">;
+  updateDomainLock(clientId: number, domainId: number, locked: boolean): Promise<void>;
+  /** WHOIS contacts, read-only; null when the registrar does not expose them */
+  domainContacts(clientId: number, domainId: number): Promise<DomainContactSet | null>;
+  /** EPP/transfer code; null when the registrar emails it to the customer instead */
+  domainEpp(clientId: number, domainId: number): Promise<string | null>;
+  updateDomainAutoRenew(clientId: number, domainId: number, autoRenew: boolean): Promise<void>;
+  toggleDomainIdProtect(clientId: number, domainId: number, enabled: boolean): Promise<void>;
   tickets(clientId: number): Promise<Ticket[]>;
   departments(): Promise<Department[]>;
   openTicket(clientId: number, deptId: number, subject: string, message: string): Promise<{ tid: string }>;

@@ -183,6 +183,42 @@ export const demoBackend: Backend = {
     return [];
   },
 
+  async domain() {
+    return null;
+  },
+
+  async domainNameservers() {
+    return [];
+  },
+
+  async updateDomainNameservers() {
+    throw new BackendError("Domain management needs the billing system. Please try again later.");
+  },
+
+  async domainLock() {
+    return "unknown" as const;
+  },
+
+  async updateDomainLock() {
+    throw new BackendError("Domain management needs the billing system. Please try again later.");
+  },
+
+  async domainContacts() {
+    return null;
+  },
+
+  async domainEpp() {
+    throw new BackendError("Domain management needs the billing system. Please try again later.");
+  },
+
+  async updateDomainAutoRenew() {
+    throw new BackendError("Domain management needs the billing system. Please try again later.");
+  },
+
+  async toggleDomainIdProtect() {
+    throw new BackendError("Domain management needs the billing system. Please try again later.");
+  },
+
   async tickets(clientId) {
     return (await load()).tickets.filter((t) => t.clientId === clientId).sort((a, b) => b.id - a.id);
   },
