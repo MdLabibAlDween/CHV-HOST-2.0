@@ -6,11 +6,13 @@ import {
   requestDomainEppAction,
   toggleDomainIdProtectAction,
   updateDomainAutoRenewAction,
+  updateDomainContactsAction,
   updateDomainLockAction,
   updateDomainNameserversAction,
   type DomainEppState,
 } from "@/app/actions/customer";
 import { FormMessage, inputCls } from "./AuthForms";
+import type { DomainContactSet, DomainContactType } from "@/lib/backend/types";
 
 const primary = "btn btn-primary !py-2 text-sm disabled:opacity-60";
 const ghost = "btn btn-ghost border border-line !py-2 text-sm disabled:opacity-60";
@@ -185,7 +187,97 @@ export function EppCode({ domainId }: { domainId: number }) {
           </p>
         )
       ) : null}
-      <button disabled={pending} className={ghost}>{pending ? "Requesting…" : epp?.code ? "Show again" : "Show EPP code"}</button>
+      <button disabled={pending} className={ghost}>{pending ? "Requesting…" : epp ? "Request again" : "Show EPP code"}</button>
     </form>
+  );
+}
+
+const CONTACT_TABS: { key: DomainContactType; label: string }[] = [
+  { key: "registrant", label: "Registrant" },
+  { key: "admin", label: "Admin" },
+  { key: "technical", label: "Technical" },
+  { key: "billing", label: "Billing" },
+];
+
+function ContactField({
+  label,
+  name,
+  value,
+  type = "text",
+  required = true,
+  className = "",
+}: {
+  label: string;
+  name: string;
+  value: string;
+  type?: string;
+  required?: boolean;
+  className?: string;
+}) {
+  return (
+    <label className={`block text-sm ${className}`}>
+      <span className="mb-1.5 block text-ink-dim">{label}{required ? "" : " (optional)"}</span>
+      <input name={name} type={type} required={required} defaultValue={value} autoComplete="off" className={inputCls} />
+    </label>
+  );
+}
+
+/** WHOIS contact details, one set at a time, saved straight to the registrar through WHMCS. */
+export function ContactEditor({ domainId, contacts }: { domainId: number; contacts: DomainContactSet | null }) {
+  const [type, setType] = useState<DomainContactType>("registrant");
+  const [state, action, pending] = useActionState(updateDomainContactsAction, null);
+  useRefreshOnOk(state);
+  const current = contacts?.[type];
+  const label = CONTACT_TABS.find((t) => t.key === type)?.label ?? "Contact";
+
+  if (!contacts) {
+    return <Note>Your registrar does not expose WHOIS contact details on the website. Please contact support to change them.</Note>;
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label="WHOIS contacts">
+        {CONTACT_TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={tab.key === type}
+            onClick={() => setType(tab.key)}
+            className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+              tab.key === type ? "bg-primary/15 text-heading ring-1 ring-primary/30" : "text-ink-dim hover:bg-white/5 hover:text-heading"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {type === "registrant" ? (
+        <p className="mb-4 rounded-lg border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-ink">
+          Changing the registrant name, company or email can count as a change of registrant. The registrar may lock transfers for 60 days.
+        </p>
+      ) : null}
+
+      <form key={type} action={action} className="grid gap-3 sm:grid-cols-2">
+        <input type="hidden" name="domain" value={domainId} />
+        <input type="hidden" name="type" value={type} />
+        <ContactField label="First name" name="firstName" value={current?.firstName ?? ""} />
+        <ContactField label="Last name" name="lastName" value={current?.lastName ?? ""} />
+        <ContactField label="Company" name="company" value={current?.company ?? ""} required={false} />
+        <ContactField label="Email" name="email" value={current?.email ?? ""} type="email" />
+        <ContactField label="Address" name="address1" value={current?.address1 ?? ""} className="sm:col-span-2" />
+        <ContactField label="Address 2" name="address2" value={current?.address2 ?? ""} required={false} className="sm:col-span-2" />
+        <ContactField label="City" name="city" value={current?.city ?? ""} />
+        <ContactField label="State / region" name="state" value={current?.state ?? ""} />
+        <ContactField label="Postcode" name="postcode" value={current?.postcode ?? ""} />
+        <ContactField label="Country code (2 letters)" name="country" value={current?.country ?? "BD"} />
+        <ContactField label="Phone" name="phone" value={current?.phone ?? ""} type="tel" className="sm:col-span-2" />
+        <div className="sm:col-span-2"><FormMessage state={state} /></div>
+        <div className="sm:col-span-2">
+          <button disabled={pending} className={primary}>{pending ? "Saving…" : `Save ${label.toLowerCase()} contact`}</button>
+        </div>
+      </form>
+    </div>
   );
 }

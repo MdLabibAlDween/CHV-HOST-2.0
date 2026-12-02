@@ -207,6 +207,10 @@ export const demoBackend: Backend = {
     return null;
   },
 
+  async updateDomainContacts() {
+    throw new BackendError("Domain management needs the billing system. Please try again later.");
+  },
+
   async domainEpp() {
     throw new BackendError("Domain management needs the billing system. Please try again later.");
   },

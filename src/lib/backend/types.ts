@@ -136,8 +136,25 @@ export interface Domain {
   regPeriod: number;
 }
 
-/** WHOIS contact sets returned by the registrar. Keys are human-readable field names. */
-export type DomainContactSet = Partial<Record<"registrant" | "admin" | "technical" | "billing", Record<string, string>>>;
+/** WHOIS contact fields, using the names shown in the website forms. */
+export interface DomainContact {
+  firstName: string;
+  lastName: string;
+  company: string;
+  email: string;
+  address1: string;
+  address2: string;
+  city: string;
+  state: string;
+  postcode: string;
+  country: string;
+  phone: string;
+}
+
+export type DomainContactType = "registrant" | "admin" | "technical" | "billing";
+
+/** WHOIS contact sets returned by the registrar. */
+export type DomainContactSet = Partial<Record<DomainContactType, DomainContact>>;
 
 export interface Ticket {
   id: number;
@@ -209,8 +226,9 @@ export interface Backend {
   /** "locked", "unlocked", or "unknown" when the registrar cannot report it */
   domainLock(clientId: number, domainId: number): Promise<"locked" | "unlocked" | "unknown">;
   updateDomainLock(clientId: number, domainId: number, locked: boolean): Promise<void>;
-  /** WHOIS contacts, read-only; null when the registrar does not expose them */
+  /** WHOIS contacts, null when the registrar does not expose them */
   domainContacts(clientId: number, domainId: number): Promise<DomainContactSet | null>;
+  updateDomainContacts(clientId: number, domainId: number, type: DomainContactType, contact: DomainContact): Promise<void>;
   /** EPP/transfer code; null when the registrar emails it to the customer instead */
   domainEpp(clientId: number, domainId: number): Promise<string | null>;
   updateDomainAutoRenew(clientId: number, domainId: number, autoRenew: boolean): Promise<void>;

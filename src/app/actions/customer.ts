@@ -400,6 +400,39 @@ export async function requestDomainEppAction(_prev: DomainEppState, form: FormDa
   }
 }
 
+export async function updateDomainContactsAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = domainIdFrom(form);
+  const customer = await requireCustomer(id ? `/account/domains/${id}` : "/account/domains");
+  if (!id) return { error: "Domain not found." };
+  const type = field(form, "type");
+  if (!["registrant", "admin", "technical", "billing"].includes(type)) return { error: "Choose a contact type." };
+  const contact = {
+    firstName: field(form, "firstName").slice(0, 100),
+    lastName: field(form, "lastName").slice(0, 100),
+    company: field(form, "company").slice(0, 150),
+    email: field(form, "email").slice(0, 150),
+    address1: field(form, "address1").slice(0, 150),
+    address2: field(form, "address2").slice(0, 150),
+    city: field(form, "city").slice(0, 80),
+    state: field(form, "state").slice(0, 80),
+    postcode: field(form, "postcode").slice(0, 20),
+    country: field(form, "country").toUpperCase().slice(0, 2),
+    phone: field(form, "phone").slice(0, 30),
+  };
+  if (!contact.firstName || !contact.lastName || !contact.email || !contact.address1 || !contact.city || !contact.state || !contact.postcode || !contact.country || !contact.phone) {
+    return { error: "Fill in all the required contact fields." };
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email)) return { error: "Enter a valid email address for this contact." };
+  if (!/^[A-Z]{2}$/.test(contact.country)) return { error: "Enter the two-letter country code, like BD for Bangladesh." };
+  try {
+    await backend().updateDomainContacts(customer.clientId, id, type as "registrant" | "admin" | "technical" | "billing", contact);
+  } catch (e) {
+    return { error: friendly(e, "updateDomainContacts") };
+  }
+  revalidatePath(`/account/domains/${id}`);
+  return { ok: `${type[0].toUpperCase()}${type.slice(1)} contact details saved.` };
+}
+
 /* ---------- support ---------- */
 
 export async function openTicketAction(_prev: FormState, form: FormData): Promise<FormState> {

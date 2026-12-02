@@ -3,24 +3,9 @@ import { notFound } from "next/navigation";
 import { backend, BackendError } from "@/lib/backend";
 import { requireCustomer } from "@/lib/session";
 import { fmtDate, fmtMoney, PageTitle, StatusBadge } from "@/components/PortalUi";
-import { AutoRenewToggle, EppCode, IdProtectToggle, LockToggle, NameserverForm } from "@/components/DomainManager";
-import type { DomainContactSet } from "@/lib/backend/types";
+import { AutoRenewToggle, ContactEditor, EppCode, IdProtectToggle, LockToggle, NameserverForm } from "@/components/DomainManager";
 
 export const dynamic = "force-dynamic";
-
-const CONTACT_LABELS: [string, string][] = [
-  ["First Name", "First name"],
-  ["Last Name", "Last name"],
-  ["Company Name", "Company"],
-  ["Email Address", "Email"],
-  ["Address 1", "Address"],
-  ["Address 2", "Address 2"],
-  ["City", "City"],
-  ["State", "State / region"],
-  ["Postcode", "Postcode"],
-  ["Country", "Country"],
-  ["Phone Number", "Phone"],
-];
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -36,40 +21,6 @@ function readError(r: PromiseSettledResult<unknown>): string | undefined {
   return r.reason instanceof BackendError
     ? r.reason.userMessage
     : "We could not read this from the registrar just now. Please refresh in a minute.";
-}
-
-function Contacts({ contacts }: { contacts: DomainContactSet | null }) {
-  if (!contacts) {
-    return <p className="text-sm text-ink-dim">Your registrar does not expose contact details on the website. Use the billing area link below to view them.</p>;
-  }
-  const sets = ([
-    ["registrant", "Registrant"],
-    ["admin", "Admin"],
-    ["technical", "Technical"],
-    ["billing", "Billing"],
-  ] as const).filter(([key]) => contacts[key]);
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {sets.map(([key, label]) => {
-        const set = contacts[key]!;
-        return (
-          <div key={key} className="rounded-xl border border-line bg-page/40 p-4">
-            <h3 className="mb-3 text-xs font-semibold tracking-wider text-ink-dim uppercase">{label}</h3>
-            <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-              {CONTACT_LABELS.map(([field, fieldLabel]) =>
-                set[field] ? (
-                  <div key={field} className={field === "Address 1" || field === "Address 2" || field === "Email Address" ? "sm:col-span-2" : ""}>
-                    <dt className="text-xs text-ink-dim">{fieldLabel}</dt>
-                    <dd className="break-words text-ink">{set[field]}</dd>
-                  </div>
-                ) : null,
-              )}
-            </dl>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 export default async function DomainPage({ params }: { params: Promise<{ id: string }> }) {
@@ -151,23 +102,16 @@ export default async function DomainPage({ params }: { params: Promise<{ id: str
             <Link href="/account/invoices" className="text-accent hover:underline">Invoices</Link>{" "}
             and we renew the domain for you.
           </p>
-          <a
-            href={`https://billing.chvhost.com/clientarea.php?action=domaindetails&id=${d.id}`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-ghost mt-4 border border-line !py-2 text-sm"
-          >
-            More options in billing area
-          </a>
         </Card>
       </div>
 
       <section className="mt-6 rounded-2xl border border-line bg-surface p-5">
-        <h2 className="mb-3 font-semibold text-heading">WHOIS contacts</h2>
-        {contactsResult.status === "rejected" ? <p className="text-sm text-warn">{readError(contactsResult)}</p> : <Contacts contacts={contacts} />}
-        <p className="mt-4 text-xs text-ink-dim">
-          Contact details are read-only here to protect your domain. To change the registrant or contact details, open the billing area or contact support.
-        </p>
+        <h2 className="mb-3 font-semibold text-heading">Contact information</h2>
+        {contactsResult.status === "rejected" ? (
+          <p className="text-sm text-warn">{readError(contactsResult)}</p>
+        ) : (
+          <ContactEditor domainId={d.id} contacts={contacts} />
+        )}
       </section>
     </div>
   );

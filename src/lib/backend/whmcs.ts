@@ -7,7 +7,9 @@ import {
   type Backend,
   type ClientDetails,
   type Domain,
+  type DomainContact,
   type DomainContactSet,
+  type DomainContactType,
   type Invoice,
   type InvoiceSummary,
   type LoginResult,
@@ -127,7 +129,7 @@ function domainActionError(e: unknown, what: "read" | "update" | "request"): nev
     throw new BackendError("Domain management is not enabled yet. Please contact support and we will finish setting it up.", detail);
   }
   if (/not supported|unsupported|not available|no registrar|registrar function/i.test(detail)) {
-    throw new BackendError("Your registrar does not support this from the website. Please use the full domain manager in the billing area.", detail);
+    throw new BackendError("Your registrar does not support this from the website. Please contact support and we will do it for you.", detail);
   }
   const message =
     what === "read"
@@ -136,6 +138,62 @@ function domainActionError(e: unknown, what: "read" | "update" | "request"): nev
         ? "We could not request this from the registrar just now. Please try again or contact support."
         : "We could not update this domain just now. Please try again or contact support.";
   throw new BackendError(message, detail);
+}
+
+/** WHMCS returns WHOIS fields as First_Name, Email_Address, etc.; accept spaces and camelCase too. */
+function contactValue(raw: Record<string, unknown>, ...names: string[]): string {
+  const fields = Object.fromEntries(
+    Object.entries(raw).map(([k, v]) => [k.toLowerCase().replace(/[^a-z0-9]/g, ""), s(v)]),
+  );
+  for (const name of names) {
+    const value = fields[name.toLowerCase().replace(/[^a-z0-9]/g, "")];
+    if (value) return value;
+  }
+  return "";
+}
+
+function mapContact(raw: unknown): DomainContact {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    firstName: contactValue(r, "First Name", "FirstName"),
+    lastName: contactValue(r, "Last Name", "LastName"),
+    company: contactValue(r, "Company Name", "Company"),
+    email: contactValue(r, "Email Address", "Email"),
+    address1: contactValue(r, "Address 1", "Address1"),
+    address2: contactValue(r, "Address 2", "Address2"),
+    city: contactValue(r, "City"),
+    state: contactValue(r, "State"),
+    postcode: contactValue(r, "Postcode", "Zip"),
+    country: contactValue(r, "Country"),
+    phone: contactValue(r, "Phone Number", "PhoneNumber", "Telephone"),
+  };
+}
+
+const WHOIS_ELEMENT: Record<DomainContactType, string> = {
+  registrant: "Registrant",
+  admin: "Admin",
+  technical: "Technical",
+  billing: "Billing",
+};
+
+/** DomainUpdateWhoisInfo takes the same field names DomainGetWhoisInfo returns, wrapped in XML. */
+function contactXml(type: DomainContactType, c: DomainContact): string {
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fields: [string, string][] = [
+    ["First_Name", c.firstName],
+    ["Last_Name", c.lastName],
+    ["Company_Name", c.company],
+    ["Email_Address", c.email],
+    ["Address_1", c.address1],
+    ["Address_2", c.address2],
+    ["City", c.city],
+    ["State", c.state],
+    ["Postcode", c.postcode],
+    ["Country", c.country],
+    ["Phone_Number", c.phone],
+  ];
+  const element = WHOIS_ELEMENT[type];
+  return `<contactdetails><${element}>${fields.map(([tag, value]) => `<${tag}>${esc(value)}</${tag}>`).join("")}</${element}></contactdetails>`;
 }
 
 async function currencyIdFor(code: string): Promise<number | undefined> {
@@ -488,12 +546,20 @@ export const whmcsBackend: Backend = {
         ["Tech", "technical"],
         ["Billing", "billing"],
       ] as const) {
-        const raw = r[apiKey];
-        if (raw && typeof raw === "object") out[key] = Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, s(v)]));
+        if (r[apiKey] && typeof r[apiKey] === "object") out[key] = mapContact(r[apiKey]);
       }
       return Object.keys(out).length ? out : null;
     } catch (e) {
       domainActionError(e, "read");
+    }
+  },
+
+  async updateDomainContacts(clientId, domainId, type, contact) {
+    if (!(await ownedDomain(clientId, domainId))) throw new BackendError("Domain not found.");
+    try {
+      await whmcs("DomainUpdateWhoisInfo", { domainid: domainId, xml: contactXml(type, contact) }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      domainActionError(e, "update");
     }
   },
 
