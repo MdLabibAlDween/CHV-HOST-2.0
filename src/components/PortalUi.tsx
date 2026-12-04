@@ -50,3 +50,13 @@ export function fmtDate(d: string) {
 export function fmtMoney(n: number, prefix: string) {
   return `${prefix}${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+/** cPanel/WHMCS storage numbers are in MB; show GB once they get large. */
+export function fmtMb(n: number) {
+  if (!n) return "0 MB";
+  if (n >= 1024) {
+    const gb = n / 1024;
+    return `${gb >= 10 ? Math.round(gb) : gb.toFixed(1)} GB`;
+  }
+  return `${Math.round(n)} MB`;
+}

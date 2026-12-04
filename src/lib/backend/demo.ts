@@ -179,6 +179,14 @@ export const demoBackend: Backend = {
     return null;
   },
 
+  async hostingAccess() {
+    return null;
+  },
+
+  async updateServicePassword() {
+    throw new BackendError("Password changes need the billing system. Please try again later.");
+  },
+
   async domains() {
     return [];
   },

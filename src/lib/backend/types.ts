@@ -32,6 +32,7 @@ export interface ClientDetails {
   country: string;
   credit: number;
   currencyCode: string;
+  currencyPrefix?: string;
 }
 
 export interface OrderLine {
@@ -117,6 +118,49 @@ export interface Service {
   assignedIps?: string[];
   /** operating system chosen at order ("OS" custom field) */
   os?: string;
+  /** cPanel server hostname (shared hosting) */
+  serverHostname?: string;
+  /** cPanel server IP (shared hosting) */
+  serverIp?: string;
+  /** disk usage in MB, as reported by WHMCS */
+  diskUsage?: number;
+  /** disk limit in MB; 0 = unlimited */
+  diskLimit?: number;
+  /** bandwidth usage in MB, as reported by WHMCS */
+  bandwidthUsage?: number;
+  /** bandwidth limit in MB; 0 = unlimited */
+  bandwidthLimit?: number;
+  /** WHMCS last usage update, "YYYY-MM-DD HH:mm:ss" */
+  lastUpdated?: string;
+  /** service registration date */
+  registrationDate?: string;
+  /** payment method display name */
+  paymentMethod?: string;
+}
+
+/** One mailbox on a cPanel service. */
+export interface EmailAccount {
+  email: string;
+  login: string;
+  domain: string;
+  /** MB; 0 = unlimited */
+  quota: number;
+  /** MB */
+  used: number;
+}
+
+/**
+ * cPanel details for a shared-hosting service. Server-only: the password and API
+ * token must never be sent to the browser except in the one-time login handoff.
+ */
+export interface HostingAccess {
+  serverHostname: string;
+  serverIp?: string;
+  username: string;
+  domain: string;
+  status: string;
+  password?: string;
+  apiToken?: string;
 }
 
 export interface Domain {
@@ -217,6 +261,10 @@ export interface Backend {
   services(clientId: number): Promise<Service[]>;
   /** the service's login password (root password for servers); null when not the client's or none set */
   servicePassword(clientId: number, serviceId: number): Promise<string | null>;
+  /** cPanel login details for a shared-hosting service; null for other products or another client */
+  hostingAccess(clientId: number, serviceId: number): Promise<HostingAccess | null>;
+  /** stores a new service password in billing after the server password has been changed */
+  updateServicePassword(clientId: number, serviceId: number, password: string): Promise<void>;
   domains(clientId: number): Promise<Domain[]>;
   /** one domain, only when it belongs to this client */
   domain(clientId: number, domainId: number): Promise<Domain | null>;

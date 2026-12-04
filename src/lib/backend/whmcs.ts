@@ -10,6 +10,7 @@ import {
   type DomainContact,
   type DomainContactSet,
   type DomainContactType,
+  type HostingAccess,
   type Invoice,
   type InvoiceSummary,
   type LoginResult,
@@ -299,6 +300,7 @@ export const whmcsBackend: Backend = {
       country: s(c.country),
       credit: num(c.credit),
       currencyCode: s(c.currency_code) || "BDT",
+      currencyPrefix: s(c.currency_prefix) || undefined,
     };
   },
 
@@ -468,6 +470,15 @@ export const whmcsBackend: Backend = {
       vpsid: vpsIdOf(p.customfields),
       assignedIps: s(p.assignedips).split(/[\s,]+/).filter(Boolean),
       os: list<{ name?: string; value?: string }>(p.customfields, "customfield").find((f) => /^os$/i.test(String(f.name ?? "").trim()))?.value || undefined,
+      serverHostname: s(p.serverhostname) || undefined,
+      serverIp: s(p.serverip) || undefined,
+      diskUsage: num(p.diskusage),
+      diskLimit: num(p.disklimit),
+      bandwidthUsage: num(p.bwusage),
+      bandwidthLimit: num(p.bwlimit),
+      lastUpdated: s(p.lastupdate) || undefined,
+      registrationDate: s(p.regdate) || undefined,
+      paymentMethod: s(p.paymentmethodname) || undefined,
     }));
   },
 
@@ -475,6 +486,36 @@ export const whmcsBackend: Backend = {
     const r = await whmcs<{ products?: unknown }>("GetClientsProducts", { clientid: clientId, serviceid: serviceId });
     const p = list<Record<string, unknown>>(r.products, "product").find((x) => num(x.id) === serviceId && num(x.clientid) === clientId);
     return p && s(p.password) ? s(p.password) : null;
+  },
+
+  async updateServicePassword(clientId, serviceId, password) {
+    const r = await whmcs<{ products?: unknown }>("GetClientsProducts", { clientid: clientId, serviceid: serviceId });
+    const p = list<Record<string, unknown>>(r.products, "product").find((x) => num(x.id) === serviceId && num(x.clientid) === clientId);
+    if (!p) throw new BackendError("Service not found.");
+    await whmcs("UpdateClientProduct", { serviceid: serviceId, servicepassword: password }, { timeoutMs: SLOW_MS });
+  },
+
+  async hostingAccess(clientId, serviceId): Promise<HostingAccess | null> {
+    const r = await whmcs<{ products?: unknown }>("GetClientsProducts", { clientid: clientId, serviceid: serviceId });
+    const p = list<Record<string, unknown>>(r.products, "product").find((x) => num(x.id) === serviceId && num(x.clientid) === clientId);
+    if (!p) return null;
+    const serverHostname = s(p.serverhostname).trim();
+    const username = s(p.username).trim();
+    // Shared hosting has a cPanel username and server, but no Virtualizor VPS id and
+    // no root/Administrator login (those are VPS / dedicated servers).
+    if (!serverHostname || !username || vpsIdOf(p.customfields)) return null;
+    if (/^(root|administrator)$/i.test(username)) return null;
+    const token = list<{ name?: string; value?: string }>(p.customfields, "customfield")
+      .find((f) => String(f.name ?? "").trim().toLowerCase() === "cpanel_api_token")?.value;
+    return {
+      serverHostname,
+      serverIp: s(p.serverip) || undefined,
+      username,
+      domain: s(p.domain),
+      status: s(p.status),
+      password: s(p.password) || undefined,
+      apiToken: token ? String(token) : undefined,
+    };
   },
 
   async domains(clientId) {
