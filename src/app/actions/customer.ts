@@ -507,6 +507,73 @@ export async function updateProfileAction(_prev: FormState, form: FormData): Pro
   return { ok: "Your details are saved." };
 }
 
+export async function changeEmailAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const customer = await requireCustomer("/account/profile");
+  if (!allow(`email:${customer.clientId}`, 5, 60 * 60_000)) return { error: "Too many tries. Please wait a little." };
+  const email = field(form, "email").toLowerCase();
+  const password = String(form.get("password") ?? "");
+  if (!z.string().email().max(150).safeParse(email).success) return { error: "Enter a valid new email." };
+  if (!password) return { error: "Enter your current password." };
+  try {
+    await backend().changeEmail(customer.clientId, customer.email, password, email);
+  } catch (e) {
+    return { error: friendly(e, "changeEmail") };
+  }
+  // keep the visitor signed in with the new email
+  await startCustomerSession({ clientId: customer.clientId, email, name: customer.name }, true);
+  revalidatePath("/account", "layout");
+  return { ok: `Your email is now ${email}. Use it next time you log in.` };
+}
+
+export async function changePasswordAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const customer = await requireCustomer("/account/profile");
+  if (!allow(`pass:${customer.clientId}`, 5, 60 * 60_000)) return { error: "Too many tries. Please wait a little." };
+  const current = String(form.get("current") ?? "");
+  const next = String(form.get("next") ?? "");
+  const again = String(form.get("again") ?? "");
+  if (!current) return { error: "Enter your current password." };
+  if (next.length < 8) return { error: "The new password needs at least 8 characters." };
+  if (next !== again) return { error: "The two new passwords do not match." };
+  if (next === current) return { error: "Choose a password different from your current one." };
+  try {
+    await backend().changePassword(customer.clientId, customer.email, current, next);
+  } catch (e) {
+    return { error: friendly(e, "changePassword") };
+  }
+  return { ok: "Your password is changed." };
+}
+
+const USER_PERMS = ["profile", "contacts", "products", "manageproducts", "productsso", "domains", "managedomains", "invoices", "quotes", "tickets", "affiliates", "emails", "orders"];
+
+export async function inviteUserAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const customer = await requireCustomer("/account/users");
+  if (!allow(`invite:${customer.clientId}`, 10, 60 * 60_000)) return { error: "Too many invites. Please wait a little." };
+  const email = field(form, "email").toLowerCase();
+  if (!z.string().email().max(150).safeParse(email).success) return { error: "Enter a valid email." };
+  const perms = form.getAll("perm").map(String).filter((p) => USER_PERMS.includes(p));
+  if (!perms.length) return { error: "Choose at least one thing they can do." };
+  try {
+    await backend().inviteUser(customer.clientId, email, perms);
+  } catch (e) {
+    return { error: friendly(e, "inviteUser") };
+  }
+  revalidatePath("/account/users");
+  return { ok: `Invite sent to ${email}. They get access after accepting it by email.` };
+}
+
+export async function removeUserAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const customer = await requireCustomer("/account/users");
+  const userId = Number(field(form, "user"));
+  if (!Number.isInteger(userId) || userId <= 0) return { error: "User not found." };
+  try {
+    await backend().removeUser(customer.clientId, userId);
+  } catch (e) {
+    return { error: friendly(e, "removeUser") };
+  }
+  revalidatePath("/account/users");
+  return { ok: "Access removed." };
+}
+
 /** Sends the password reset email for the logged-in customer. */
 export async function sendResetForMeAction(_prev: FormState): Promise<FormState> {
   const customer = await requireCustomer("/account/profile");

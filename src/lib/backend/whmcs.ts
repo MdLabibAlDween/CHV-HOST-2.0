@@ -748,6 +748,80 @@ export const whmcsBackend: Backend = {
     }
   },
 
+  async changeEmail(clientId, currentEmail, password, newEmail) {
+    const ok = await this.login(currentEmail, password).catch(() => null);
+    if (!ok || ok.clientId !== clientId) throw new BackendError("Your current password is not right.");
+    if (newEmail.toLowerCase() === currentEmail.toLowerCase()) throw new BackendError("That is already your email.");
+    if (await clientIdByEmail(newEmail)) throw new BackendError("Another account already uses this email.");
+    const owner = (await this.accountUsers(clientId)).find((u) => u.owner && u.email.toLowerCase() === currentEmail.toLowerCase());
+    try {
+      // the login (WHMCS user) and the billing contact (WHMCS client) each hold an email
+      if (owner) await whmcs("UpdateUser", { user_id: owner.id, email: newEmail }, { timeoutMs: SLOW_MS });
+      await whmcs("UpdateClient", { clientid: clientId, email: newEmail }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Changing your email on the website is being set up. Please open a support ticket and we will change it.", (e as Error).message);
+      if (/already|exists|in use/i.test((e as Error).message)) throw new BackendError("Another account already uses this email.", (e as Error).message);
+      throw new BackendError("We could not change your email. Please try again or open a support ticket.", (e as Error).message);
+    }
+  },
+
+  async changePassword(clientId, email, current, next) {
+    const ok = await this.login(email, current).catch(() => null);
+    if (!ok || ok.clientId !== clientId) throw new BackendError("Your current password is not right.");
+    try {
+      await whmcs("UpdateClient", { clientid: clientId, password2: next }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      throw new BackendError("We could not change your password. Please use the reset link instead.", (e as Error).message);
+    }
+    // make sure the new password really works for signing in
+    const check = await this.login(email, next).catch(() => null);
+    if (!check) throw new BackendError("We could not change your password here. Please use the reset link below instead.");
+  },
+
+  async accountUsers(clientId) {
+    let r: { users?: unknown };
+    try {
+      r = await whmcs<{ users?: unknown }>("GetUsers", { limitnum: 1000 });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Account users are being set up. Please check back soon.", (e as Error).message);
+      throw new BackendError("We could not load the people on this account. Please try again.", (e as Error).message);
+    }
+    const users = list<Record<string, unknown>>(r.users, "user");
+    return users
+      .map((u) => {
+        const links = list<Record<string, unknown>>(u.clients as unknown, "client");
+        const link = links.find((c) => num(c.id) === clientId);
+        if (!link) return null;
+        const owner = link.isOwner === true || link.isOwner === 1 || link.isOwner === "1" || link.isOwner === "true";
+        return { id: num(u.id), name: `${s(u.firstname)} ${s(u.lastname)}`.trim(), email: s(u.email), owner };
+      })
+      .filter((u): u is { id: number; name: string; email: string; owner: boolean } => u !== null)
+      .sort((a, b) => Number(b.owner) - Number(a.owner));
+  },
+
+  async inviteUser(clientId, email, permissions) {
+    const users = await this.accountUsers(clientId);
+    if (users.some((u) => u.email.toLowerCase() === email.toLowerCase())) throw new BackendError("This person already has access.");
+    try {
+      await whmcs("CreateClientInvite", { client_id: clientId, email, permissions: permissions.join(",") }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Inviting users is being set up. Please try again later.", (e as Error).message);
+      throw new BackendError("We could not send the invite. Please check the email and try again.", (e as Error).message);
+    }
+  },
+
+  async removeUser(clientId, userId) {
+    const u = (await this.accountUsers(clientId)).find((x) => x.id === userId);
+    if (!u) throw new BackendError("User not found.");
+    if (u.owner) throw new BackendError("The account owner cannot be removed.");
+    try {
+      await whmcs("DeleteUserClient", { user_id: userId, client_id: clientId });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Removing users is being set up. Please open a support ticket.", (e as Error).message);
+      throw new BackendError("We could not remove this user. Please try again.", (e as Error).message);
+    }
+  },
+
   async tldPrice(tld, currencyCode, type = "register") {
     const row = (await this.tldPriceList(currencyCode)).find((t) => t.tld === tld.replace(/^\./, "").toLowerCase());
     return row ? row[type] : null;

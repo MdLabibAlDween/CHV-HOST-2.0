@@ -291,10 +291,27 @@ export interface Backend {
   updateProfile(clientId: number, input: ProfileUpdate): Promise<void>;
   /** starts the billing system's password reset email; silent when the email is unknown */
   resetPassword(email: string): Promise<void>;
+  /** change the login and billing email; checks the current password first */
+  changeEmail(clientId: number, currentEmail: string, password: string, newEmail: string): Promise<void>;
+  /** change the login password; checks the current password first */
+  changePassword(clientId: number, email: string, current: string, next: string): Promise<void>;
+  /** people who can sign in to this account (owner first) */
+  accountUsers(clientId: number): Promise<AccountUser[]>;
+  /** email an invite so someone can manage this account with their own login */
+  inviteUser(clientId: number, email: string, permissions: string[]): Promise<void>;
+  /** take away another user's access (never the owner) */
+  removeUser(clientId: number, userId: number): Promise<void>;
   /** 1-year price for registering (default) or transferring a domain with this extension; null when not sold */
   tldPrice(tld: string, currencyCode: string, type?: "register" | "transfer"): Promise<number | null>;
   /** every extension WHMCS sells, with 1-year register, transfer and renew prices */
   tldPriceList(currencyCode: string): Promise<TldPrice[]>;
+}
+
+export interface AccountUser {
+  id: number;
+  name: string;
+  email: string;
+  owner: boolean;
 }
 
 export class BackendError extends Error {

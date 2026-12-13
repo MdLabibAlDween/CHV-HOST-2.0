@@ -12,7 +12,8 @@ const NAV = [
   ["/account/domains", "Domains", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"],
   ["/account/invoices", "Invoices", "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"],
   ["/account/tickets", "Support", "M4 5h16v11H8l-4 4zM8 9h8M8 12h5"],
-  ["/account/profile", "Profile", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"],
+  ["/account/users", "Users", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 7"],
+  ["/account/profile", "Profile & security", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"],
 ] as const;
 
 export default async function AccountLayout({ children }: { children: React.ReactNode }) {

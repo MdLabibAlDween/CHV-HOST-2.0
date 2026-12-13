@@ -288,6 +288,26 @@ export const demoBackend: Backend = {
     await save(store);
   },
 
+  async changeEmail() {
+    throw new BackendError("Changing your email is not available in the demo.");
+  },
+
+  async changePassword() {
+    throw new BackendError("Changing your password is not available in the demo.");
+  },
+
+  async accountUsers() {
+    return [];
+  },
+
+  async inviteUser() {
+    throw new BackendError("Inviting users is not available in the demo.");
+  },
+
+  async removeUser() {
+    throw new BackendError("Not available in the demo.");
+  },
+
   async resetPassword() {
     // demo store has no email; nothing to send
   },
