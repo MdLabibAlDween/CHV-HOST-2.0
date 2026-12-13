@@ -753,12 +753,17 @@ export const whmcsBackend: Backend = {
     if (!ok || ok.clientId !== clientId) throw new BackendError("Your current password is not right.");
     if (newEmail.toLowerCase() === currentEmail.toLowerCase()) throw new BackendError("That is already your email.");
     if (await clientIdByEmail(newEmail)) throw new BackendError("Another account already uses this email.");
-    const owner = (await this.accountUsers(clientId)).find((u) => u.owner && u.email.toLowerCase() === currentEmail.toLowerCase());
+    // the login (WHMCS user) and the billing contact (WHMCS client) each hold an email; both must change together
+    const owner = (await this.accountUsers(clientId)).find((u) => u.email.toLowerCase() === currentEmail.toLowerCase());
+    if (!owner) throw new BackendError("We could not change your email here. Please open a support ticket and we will change it.");
+    let userChanged = false;
     try {
-      // the login (WHMCS user) and the billing contact (WHMCS client) each hold an email
-      if (owner) await whmcs("UpdateUser", { user_id: owner.id, email: newEmail }, { timeoutMs: SLOW_MS });
+      await whmcs("UpdateUser", { user_id: owner.id, email: newEmail }, { timeoutMs: SLOW_MS });
+      userChanged = true;
       await whmcs("UpdateClient", { clientid: clientId, email: newEmail }, { timeoutMs: SLOW_MS });
     } catch (e) {
+      // never leave the login and billing emails different: put the login email back
+      if (userChanged) await whmcs("UpdateUser", { user_id: owner.id, email: currentEmail }).catch(() => undefined);
       if (isPermissionError(e)) throw new BackendError("Changing your email on the website is being set up. Please open a support ticket and we will change it.", (e as Error).message);
       if (/already|exists|in use/i.test((e as Error).message)) throw new BackendError("Another account already uses this email.", (e as Error).message);
       throw new BackendError("We could not change your email. Please try again or open a support ticket.", (e as Error).message);
