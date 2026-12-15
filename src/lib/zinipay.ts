@@ -78,8 +78,8 @@ export async function zinipayCreate(p: {
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" || !/(^|\.)zinipay\.com$/i.test(url.hostname)) {
-    void logError("pay", "payment could not start", `ZiniPay sent a payment link outside zinipay.com (${url.hostname}); refused`);
+  if (url.protocol !== "https:" || !/(^|\.)(zinipay\.com|zinibox\.cloud)$/i.test(url.hostname)) {
+    void logError("pay", "payment could not start", `ZiniPay sent a payment link outside zinipay.com / zinibox.cloud (${url.hostname}); refused`);
     return null;
   }
   const invoiceId = (typeof json.invoice_id === "string" && json.invoice_id) || url.pathname.split("/").filter(Boolean).pop() || "";
