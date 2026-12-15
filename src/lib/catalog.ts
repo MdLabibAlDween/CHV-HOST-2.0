@@ -36,6 +36,7 @@ interface RawCurrency {
   code: string;
   prefix: string;
   suffix: string;
+  rate?: number | string;
 }
 
 function features(description = ""): string[] {
@@ -108,6 +109,7 @@ async function loadFromWhmcs(): Promise<Catalog> {
     code: c.code,
     prefix: c.prefix,
     suffix: c.suffix,
+    rate: Number(c.rate) > 0 ? Number(c.rate) : undefined,
   }));
   return {
     source: "whmcs",
@@ -168,7 +170,7 @@ export const getRawCatalog = unstable_cache(
     }
   },
   // bump when the Product shape changes, so an older cached copy is never reused
-  ["whmcs-catalog-v2"],
+  ["whmcs-catalog-v3"],
   // one GetProducts call a minute at most, so WHMCS edits show on the site within about a minute
   { revalidate: 60, tags: ["catalog"] },
 );

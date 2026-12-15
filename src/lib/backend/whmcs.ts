@@ -327,9 +327,8 @@ export const whmcsBackend: Backend = {
         await whmcs("UpdateClient", { clientid: input.clientId, currency: targetId });
         console.warn(`Client ${input.clientId} switched ${clientCurrency} -> ${input.currencyCode} at checkout (no services or invoices)`);
       } else {
-        throw new BackendError(
-          `Your billing account is set to ${clientCurrency}, but this site charges in ${input.currencyCode}. Please contact support to switch your account to ${input.currencyCode}.`,
-        );
+        // existing services keep their currency; the order is invoiced in it and paid in BDT at WHMCS's rate
+        console.warn(`Client ${input.clientId} orders in ${clientCurrency}; ZiniPay converts to BDT at payment`);
       }
     }
     const params: Record<string, string | number | undefined> = {

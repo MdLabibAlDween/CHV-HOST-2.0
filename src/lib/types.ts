@@ -29,6 +29,8 @@ export interface Currency {
   code: string;
   prefix: string;
   suffix: string;
+  /** WHMCS exchange rate against the base currency (base = 1) */
+  rate?: number;
 }
 
 export interface Product {

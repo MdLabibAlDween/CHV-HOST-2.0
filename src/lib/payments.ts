@@ -6,6 +6,7 @@ import { backend } from "./backend";
 import { zinipayCreate, zinipayVerify } from "./zinipay";
 import { isUnknownOutcome } from "./whmcs";
 import { logError } from "./error-log";
+import { getRawCatalog } from "./catalog";
 
 /**
  * On-site invoice payments through ZiniPay, recorded in WHMCS with AddInvoicePayment.
@@ -22,7 +23,10 @@ export interface PaymentEntry {
   zinipayId: string;
   invoiceId: number;
   clientId: number;
+  /** what ZiniPay charges, in BDT */
   amount: number;
+  /** invoice amount in the invoice's own currency when it is not BDT (recorded in WHMCS) */
+  invoiceAmount?: number;
   status: "created" | "paid" | "failed";
   transactionId?: string;
   method?: string;
@@ -69,12 +73,22 @@ export async function startPayment(clientId: number, invoiceId: number, origin: 
   const inv = await b.invoiceForPayment(invoiceId);
   if (!inv || inv.clientId !== clientId) return { ok: false, reason: "not-found" };
   if (inv.status !== "Unpaid" || inv.balance <= 0) return { ok: false, reason: "not-unpaid" };
-  if (inv.currencyCode !== "BDT") return { ok: false, reason: "currency" };
+  let charge = inv.balance;
+  let invoiceAmount: number | undefined;
+  if (inv.currencyCode !== "BDT") {
+    // USD (and other) invoices: charge the BDT equivalent at WHMCS's own exchange rates
+    const { currencies } = await getRawCatalog();
+    const from = currencies.find((c) => c.code === inv.currencyCode)?.rate;
+    const to = currencies.find((c) => c.code === "BDT")?.rate;
+    if (!from || !to) return { ok: false, reason: "currency" };
+    charge = Math.ceil(((inv.balance * to) / from) * 100) / 100;
+    invoiceAmount = inv.balance;
+  }
 
   const base = paymentBaseUrl(origin);
   const ref = randomBytes(12).toString("base64url");
   const created = await zinipayCreate({
-    amount: inv.balance,
+    amount: charge,
     name: inv.name,
     email: inv.email,
     metadata: { whmcs_invoice_id: String(invoiceId), ref },
@@ -91,7 +105,8 @@ export async function startPayment(clientId: number, invoiceId: number, origin: 
       zinipayId: created.invoiceId,
       invoiceId,
       clientId,
-      amount: inv.balance,
+      amount: charge,
+      invoiceAmount,
       status: "created",
       createdAt: new Date().toISOString(),
     });
@@ -138,7 +153,7 @@ export function settlePayment(find: { ref?: string; zinipayId?: string }): Promi
       entry.recordingAt = new Date().toISOString();
       await write(entries);
       try {
-        await b.addPayment(entry.invoiceId, v.transactionId || `zinipay-${entry.zinipayId}`, v.amount, process.env.ZINIPAY_WHMCS_GATEWAY || "zinipay");
+        await b.addPayment(entry.invoiceId, v.transactionId || `zinipay-${entry.zinipayId}`, entry.invoiceAmount ?? v.amount, process.env.ZINIPAY_WHMCS_GATEWAY || "zinipay");
       } catch (e) {
         if (!isUnknownOutcome(e)) {
           delete entry.recordingAt;
