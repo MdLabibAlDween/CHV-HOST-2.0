@@ -23,6 +23,12 @@ function list<T>(container: unknown, key: string): T[] {
   return inner ? [inner as T] : [];
 }
 
+/** Newer WHMCS actions (e.g. GetUsers) return a plain array instead of { thing: [...] }. */
+function listEither<T>(value: unknown, key: string): T[] {
+  if (Array.isArray(value)) return value as T[];
+  return list<T>(value, key);
+}
+
 const num = (v: unknown) => Number(v) || 0;
 
 /** The WHMCS Virtualizor module keeps the VPS id in a product custom field named "vpsid". */
@@ -299,8 +305,8 @@ export const whmcsBackend: Backend = {
     if (Number.isInteger(userId) && userId > 0) {
       try {
         const foundUsers = await whmcs<{ users?: unknown }>("GetUsers", { search: email, limitnum: 25 });
-        const user = list<{ id?: number | string; clients?: unknown }>(foundUsers.users, "user").find((u) => Number(u.id) === userId);
-        const links = list<{ id?: number | string; isOwner?: boolean | number | string }>(user?.clients, "client").filter((c) => num(c.id) > 0);
+        const user = listEither<{ id?: number | string; clients?: unknown }>(foundUsers.users, "user").find((u) => Number(u.id) === userId);
+        const links = listEither<{ id?: number | string; isOwner?: boolean | number | string }>(user?.clients, "client").filter((c) => num(c.id) > 0);
         const ownerLink = links.find((c) => c.isOwner === true || c.isOwner === 1 || c.isOwner === "1" || c.isOwner === "true");
         const link = ownerLink ?? links[0];
         if (link) clientId = num(link.id);
@@ -836,10 +842,10 @@ export const whmcsBackend: Backend = {
       if (isPermissionError(e)) throw new BackendError("Account users are being set up. Please check back soon.", (e as Error).message);
       throw new BackendError("We could not load the people on this account. Please try again.", (e as Error).message);
     }
-    const users = list<Record<string, unknown>>(r.users, "user");
+    const users = listEither<Record<string, unknown>>(r.users, "user");
     return users
       .map((u) => {
-        const links = list<Record<string, unknown>>(u.clients as unknown, "client");
+        const links = listEither<Record<string, unknown>>(u.clients as unknown, "client");
         const link = links.find((c) => num(c.id) === clientId);
         if (!link) return null;
         const owner = link.isOwner === true || link.isOwner === 1 || link.isOwner === "1" || link.isOwner === "true";
