@@ -248,11 +248,22 @@ export const whmcsBackend: Backend = {
         // Only continue if the new account accepts the password this visitor just chose,
         // so nobody can get into an existing account by signing up with its email.
         for (let i = 0; i < 6; i++) {
-          const ok = await this.login(input.email, input.password).catch(() => null);
-          if (ok) {
-            console.warn(`AddClient timed out but client ${ok.clientId} exists and the password matches`);
-            sendWelcomeEmail(ok.clientId);
-            return ok;
+          try {
+            const ok = await this.login(input.email, input.password);
+            if (ok) {
+              console.warn(`AddClient timed out but client ${ok.clientId} exists and the password matches`);
+              sendWelcomeEmail(ok.clientId);
+              return ok;
+            }
+          } catch (err) {
+            // WHMCS created the login user but not the billing client (for example
+            // when the verification email could not be sent). Retrying won't help.
+            if (err instanceof BackendError && /no billing account is linked/i.test(err.userMessage)) {
+              throw new BackendError(
+                "Your account could not finish setting up. Please contact support and we will complete it for you.",
+                `AddClient timed out; ${input.email} exists as a WHMCS login without a linked billing account`,
+              );
+            }
           }
           await new Promise((r) => setTimeout(r, 2500));
         }
@@ -279,10 +290,45 @@ export const whmcsBackend: Backend = {
     if (v.twoFactorEnabled) {
       throw new BackendError("Your account has two-factor login turned on. Please sign in at billing.chvhost.com for now.");
     }
-    const found = await whmcs<{ clients?: { client?: RawClient[] } }>("GetClients", { search: email, limitnum: 10 });
-    const client = list<RawClient>(found.clients, "client").find((c) => c.email.toLowerCase() === email.toLowerCase());
-    if (!client) throw new BackendError("Your login worked, but no billing account is linked to it. Please contact support.");
-    return { clientId: Number(client.id), email: client.email, name: `${client.firstname} ${client.lastname}`.trim() };
+
+    // The billing account is linked to the WHMCS login user, not necessarily by
+    // email: invited team members sign in with their own email, and an email
+    // change can move the login before the client record catches up.
+    const userId = Number(v.userid);
+    let clientId = 0;
+    if (Number.isInteger(userId) && userId > 0) {
+      try {
+        const foundUsers = await whmcs<{ users?: unknown }>("GetUsers", { search: email, limitnum: 25 });
+        const user = list<{ id?: number | string; clients?: unknown }>(foundUsers.users, "user").find((u) => Number(u.id) === userId);
+        const links = list<{ id?: number | string; isOwner?: boolean | number | string }>(user?.clients, "client").filter((c) => num(c.id) > 0);
+        const ownerLink = links.find((c) => c.isOwner === true || c.isOwner === 1 || c.isOwner === "1" || c.isOwner === "true");
+        const link = ownerLink ?? links[0];
+        if (link) clientId = num(link.id);
+      } catch {
+        // fall through to the email match below
+      }
+    }
+
+    // Fallback for older accounts / unexpected API responses: match the client by email.
+    if (!clientId) {
+      const found = await whmcs<{ clients?: unknown }>("GetClients", { search: email, limitnum: 10 });
+      const client = list<RawClient>(found.clients, "client").find((c) => s(c.email).toLowerCase() === email.toLowerCase());
+      if (client) clientId = num(client.id);
+    }
+
+    if (!clientId) {
+      throw new BackendError(
+        "Your login worked, but no billing account is linked to it. Please contact support.",
+        `user ${userId || "?"} (${email}) has no linked billing account`,
+      );
+    }
+
+    const client = await clientRaw(clientId);
+    return {
+      clientId,
+      email: s(client.email) || email,
+      name: `${s(client.firstname)} ${s(client.lastname)}`.trim(),
+    };
   },
 
   async getClient(clientId): Promise<ClientDetails> {
