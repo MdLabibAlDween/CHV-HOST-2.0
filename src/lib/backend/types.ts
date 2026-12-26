@@ -237,6 +237,8 @@ export interface TldPrice {
   register: number | null;
   transfer: number | null;
   renew: number | null;
+  /** years each price covers: the shortest term WHMCS sells (1, but 2 for .ai) */
+  years: { register: number; transfer: number; renew: number };
   /** Hot, New or Sale tag from WHMCS's Domain Pricing page */
   group?: string;
   /** whether WHMCS offers ID protection for this extension; undefined when it doesn't say */
@@ -305,9 +307,9 @@ export interface Backend {
   inviteUser(clientId: number, email: string, permissions: string[]): Promise<void>;
   /** take away another user's access (never the owner) */
   removeUser(clientId: number, userId: number): Promise<void>;
-  /** 1-year price for registering (default) or transferring a domain with this extension; null when not sold */
-  tldPrice(tld: string, currencyCode: string, type?: "register" | "transfer"): Promise<number | null>;
-  /** every extension WHMCS sells, with 1-year register, transfer and renew prices; throws when WHMCS can't be read */
+  /** price and term for registering (default) or transferring a domain with this extension; null when not sold */
+  tldPrice(tld: string, currencyCode: string, type?: "register" | "transfer"): Promise<{ amount: number; years: number } | null>;
+  /** every extension WHMCS sells, with register, transfer and renew prices for the shortest term; throws when WHMCS can't be read */
   tldPriceList(currencyCode: string): Promise<TldPrice[]>;
 }
 

@@ -56,7 +56,7 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
         <h2 id="tld-prices" className="text-center text-2xl font-extrabold tracking-tight text-heading">Domain prices</h2>
         {prices.length ? (
           <>
-            <p className="mt-2 text-center text-sm text-ink-dim">Prices for 1 year. The renewal price applies from the second year.</p>
+            <p className="mt-2 text-center text-sm text-ink-dim">Prices are for 1 year unless marked. The renewal price applies after the first term.</p>
             <TldPrices prices={prices} />
           </>
         ) : (

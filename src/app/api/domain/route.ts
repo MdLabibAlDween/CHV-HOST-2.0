@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 const DOMAIN = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-/** Availability plus the 1-year BDT prices set in WHMCS (Domain Pricing) for one name. */
+/** Availability plus the BDT prices set in WHMCS (Domain Pricing) for one name. */
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().toLowerCase().replace(/^www\./, "");
   const domain = q.includes(".") ? q : `${q}.com`;
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: `Enter just the domain, like yourname.${row.tld}, without anything in front of it.` }, { status: 400 });
   }
 
-  const prices = { price: row.register, renew: row.renew, transfer: row.transfer };
+  const prices = { price: row.register, renew: row.renew, transfer: row.transfer, years: row.years };
   const registry = await registryStatus(domain);
   if (registry.status) return NextResponse.json({ domain, status: registry.status, ...prices });
   try {

@@ -881,7 +881,8 @@ export const whmcsBackend: Backend = {
   async tldPrice(tld, currencyCode, type = "register") {
     const list = await this.tldPriceList(currencyCode).catch(() => []);
     const row = list.find((t) => t.tld === tld.replace(/^\./, "").toLowerCase());
-    return row ? row[type] : null;
+    const amount = row?.[type];
+    return row && amount != null ? { amount, years: row.years[type] } : null;
   },
 
   async tldPriceList(currencyCode) {
@@ -889,15 +890,21 @@ export const whmcsBackend: Backend = {
     type Row = Partial<Record<"register" | "transfer" | "renew", Record<string, string>>> & { group?: unknown; addons?: { idprotect?: unknown } };
     // same one-minute sync as the plans, and cleared by the admin "sync" button
     const r = await whmcs<{ pricing?: Record<string, Row> }>("GetTLDPricing", { currencyid }, { revalidate: 60, tags: ["catalog"] });
-    const one = (v?: Record<string, string>) => {
-      const n = Number(v?.["1"]);
-      return v?.["1"] !== undefined && Number.isFinite(n) && n >= 0 ? n : null;
+    // shortest term on sale; WHMCS uses -1 (or leaves it out) for terms that are switched off
+    const shortest = (v?: Record<string, string>) => {
+      const [years, amount] =
+        Object.entries(v ?? {})
+          .map(([y, a]) => [Number(y), a === "" || a === null ? NaN : Number(a)])
+          .filter(([y, a]) => y >= 1 && y <= 10 && a >= 0)
+          .sort((a, b) => a[0] - b[0])[0] ?? [];
+      return { years: years ?? 1, amount: amount ?? null };
     };
-    return Object.entries(r.pricing ?? {}).map(([tld, p]) => ({
+    return Object.entries(r.pricing ?? {}).map(([tld, p]) => ({ tld, p, reg: shortest(p.register), tra: shortest(p.transfer), ren: shortest(p.renew) })).map(({ tld, p, reg, tra, ren }) => ({
       tld: tld.replace(/^\./, "").toLowerCase(),
-      register: one(p.register),
-      transfer: one(p.transfer),
-      renew: one(p.renew),
+      register: reg.amount,
+      transfer: tra.amount,
+      renew: ren.amount,
+      years: { register: reg.years, transfer: tra.years, renew: ren.years },
       group: /^(hot|new|sale)$/i.test(s(p.group)) ? s(p.group).toLowerCase() : undefined,
       idProtect: typeof p.addons?.idprotect === "boolean" ? p.addons.idprotect : undefined,
     }));

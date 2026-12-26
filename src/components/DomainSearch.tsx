@@ -12,6 +12,7 @@ type Result = {
   price?: number | null;
   renew?: number | null;
   transfer?: number | null;
+  years?: { register: number; transfer: number; renew: number };
 };
 
 const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
@@ -50,8 +51,9 @@ export function DomainSearch({ initialQuery = "", tlds }: { initialQuery?: strin
         price?: number | null;
         renew?: number | null;
         transfer?: number | null;
+        years?: Result["years"];
       };
-      const base = { domain: data.domain ?? domain, price: data.price, renew: data.renew, transfer: data.transfer };
+      const base = { domain: data.domain ?? domain, price: data.price, renew: data.renew, transfer: data.transfer, years: data.years };
       if (!res.ok || data.error) return { domain, status: "info", message: data.error ?? "Search failed. Please try again." };
       if (data.status === "unknown") return { ...base, status: "available", message: "Availability is confirmed by our team after you order." };
       if (data.status === "available" && data.price == null)
@@ -193,7 +195,7 @@ export function DomainSearch({ initialQuery = "", tlds }: { initialQuery?: strin
                       {r.transfer != null ? (
                         <span className="text-right leading-tight">
                           <span className="block font-bold text-heading">{taka(r.transfer)}</span>
-                          <span className="block text-[11px] text-ink-dim">transfer (adds 1 year)</span>
+                          <span className="block text-[11px] text-ink-dim">transfer (adds {(r.years?.transfer ?? 1) > 1 ? `${r.years?.transfer} years` : "1 year"})</span>
                         </span>
                       ) : null}
                       <Link href={`/cart/add?domain=${encodeURIComponent(r.domain)}&type=transfer`} className="btn btn-primary !px-4 !py-2 text-sm">
@@ -218,7 +220,7 @@ export function DomainSearch({ initialQuery = "", tlds }: { initialQuery?: strin
                       <span className="text-right leading-tight">
                         <span className="block font-bold text-heading">{taka(r.price)}</span>
                         <span className="block text-[11px] text-ink-dim">
-                          first year{r.renew != null && r.renew !== r.price ? `, then ${taka(r.renew)}` : ""}
+                          {(r.years?.register ?? 1) > 1 ? `first ${r.years?.register} years` : "first year"}{r.renew != null && r.renew !== r.price ? `, then ${taka(r.renew)}` : ""}
                         </span>
                       </span>
                     ) : null}
@@ -250,7 +252,7 @@ export function DomainSearch({ initialQuery = "", tlds }: { initialQuery?: strin
                   {s.price != null ? (
                     <span className="text-right leading-tight">
                       <span className="block font-bold text-heading">{taka(s.price)}</span>
-                      <span className="block text-[11px] text-ink-dim">first year{s.renew != null && s.renew !== s.price ? `, then ${taka(s.renew)}` : ""}</span>
+                      <span className="block text-[11px] text-ink-dim">{(s.years?.register ?? 1) > 1 ? `first ${s.years?.register} years` : "first year"}{s.renew != null && s.renew !== s.price ? `, then ${taka(s.renew)}` : ""}</span>
                     </span>
                   ) : null}
                   <Link href={`/cart/add?domain=${encodeURIComponent(s.domain)}`} className="btn btn-primary !px-4 !py-2 text-sm">

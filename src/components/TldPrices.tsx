@@ -6,6 +6,15 @@ import type { TldPrice } from "@/lib/backend/types";
 const taka = (n: number | null) => (n == null ? "—" : `৳${n.toLocaleString("en-US")}`);
 const FIRST = 15;
 
+function Price({ amount, years }: { amount: number | null; years: number }) {
+  return (
+    <>
+      {taka(amount)}
+      {amount != null && years > 1 ? <span className="block text-[11px] font-normal text-ink-dim">for {years} years</span> : null}
+    </>
+  );
+}
+
 const SORTS = {
   popular: "Popular first",
   register: "Cheapest to register",
@@ -68,9 +77,9 @@ export function TldPrices({ prices }: { prices: TldPrice[] }) {
                   .{t.tld}
                   {t.group ? <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-accent capitalize">{t.group}</span> : null}
                 </td>
-                <td className="px-2.5 py-3 font-semibold text-heading sm:px-5">{taka(t.register)}</td>
-                <td className="px-2.5 py-3 text-ink sm:px-5">{taka(t.renew)}</td>
-                <td className="px-2.5 py-3 text-ink sm:px-5">{taka(t.transfer)}</td>
+                <td className="px-2.5 py-3 font-semibold text-heading sm:px-5"><Price amount={t.register} years={t.years.register} /></td>
+                <td className="px-2.5 py-3 text-ink sm:px-5"><Price amount={t.renew} years={t.years.renew} /></td>
+                <td className="px-2.5 py-3 text-ink sm:px-5"><Price amount={t.transfer} years={t.years.transfer} /></td>
               </tr>
             ))}
           </tbody>

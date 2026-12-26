@@ -146,15 +146,18 @@ export async function priceCart(cart: Cart): Promise<PricedCart> {
       });
     } else {
       const tld = item.domain.slice(item.domain.indexOf("."));
-      // transfers have their own price in WHMCS (usually 1 year of renewal included)
+      // transfers have their own price in WHMCS (usually with a renewal included)
       const price = await backend().tldPrice(tld, currency.code, item.type);
+      // the term comes from WHMCS too (.ai is sold for 2 years at a time); the order uses the same one
+      if (price) item.years = price.years;
       lines.push({
         item,
         title: item.domain,
         detail: `Domain ${item.type === "transfer" ? "transfer (EPP code asked at checkout)" : "registration"} · ${item.years} year${item.years > 1 ? "s" : ""}`,
-        price: price === null ? null : price * item.years,
+        price: price?.amount ?? null,
         setup: 0,
         wantsDomain: false,
+        error: price || backend().kind === "demo" ? undefined : "We can't get a price for this domain right now. Try again in a minute, or remove it.",
       });
     }
   }
