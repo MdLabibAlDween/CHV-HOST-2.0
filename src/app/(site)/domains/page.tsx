@@ -1,34 +1,35 @@
 import type { Metadata } from "next";
 import { DomainSearch } from "@/components/DomainSearch";
+import { TldPrices } from "@/components/TldPrices";
 import { CtaBand } from "@/components/CtaBand";
 import { getContent } from "@/lib/content";
 import { backend } from "@/lib/backend";
 import type { TldPrice } from "@/lib/backend/types";
+import { featuredTlds } from "@/lib/tld";
 
-export const revalidate = 3600;
-
-const taka = (n: number | null) => (n == null ? "—" : `৳${n.toLocaleString("en-US")}`);
-
-/** Every extension WHMCS sells, cheapest first; empty if WHMCS can't be reached. */
-async function priceList(): Promise<TldPrice[]> {
+/** Every extension WHMCS sells, in the order set there; empty if WHMCS can't be reached. */
+async function priceList(): Promise<{ prices: TldPrice[]; featured: TldPrice[] }> {
   try {
-    const list = await backend().tldPriceList("BDT");
-    return list.filter((t) => t.register != null).sort((a, b) => (a.register ?? 0) - (b.register ?? 0));
-  } catch {
-    return [];
+    const sold = (await backend().tldPriceList("BDT")).filter((t) => t.register != null);
+    const featured = featuredTlds(sold);
+    const rest = sold.filter((t) => !featured.includes(t));
+    return { prices: [...featured, ...rest], featured };
+  } catch (e) {
+    console.error("Domain prices unavailable:", (e as Error).message);
+    return { prices: [], featured: [] };
   }
 }
 
 export const metadata: Metadata = { title: "Domains", description: "Search and register .com, .net, .xyz, .shop and other popular domain extensions, priced in Taka." };
 
 const PERKS = [
-  ["Register", "Get a new domain in minutes, billed in Taka.", "M12 5v14M5 12h14"],
+  ["Register", "Search a name, pay in Taka and it is registered to you.", "M12 5v14M5 12h14"],
   ["Transfer", "Move an existing domain to CHV Host with your EPP code.", "M4 12h13m-4-4 4 4-4 4M20 5v14"],
-  ["Free DNS", "Manage records easily, included with every domain.", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"],
+  ["Manage", "Change nameservers, contacts, transfer lock and auto-renew from your account.", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"],
 ];
 
 export default async function DomainsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const [{ q }, content, prices] = await Promise.all([searchParams, getContent(), priceList()]);
+  const [{ q }, content, { prices, featured }] = await Promise.all([searchParams, getContent(), priceList()]);
   return (
     <>
       <section className="relative overflow-hidden">
@@ -40,48 +41,28 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
             Claim your <span className="grad-text">name</span> online
           </h1>
           <p className="animate-fade-up mx-auto mt-5 max-w-xl text-base text-ink-dim sm:text-lg" style={{ animationDelay: "160ms" }}>
-            .com, .net, .org, .xyz, .shop and more. Search below and availability is checked live.
+            {prices.length ? `Choose from ${prices.length} extensions, priced in Taka. ` : ""}Availability is checked live with the registry.
           </p>
         </div>
       </section>
 
       <section className="mx-auto max-w-3xl px-4 sm:px-6">
         <div className="animate-fade-up" style={{ animationDelay: "240ms" }}>
-          <DomainSearch initialQuery={(q ?? "").slice(0, 253)} />
+          <DomainSearch initialQuery={(q ?? "").slice(0, 253)} tlds={featured.map((t) => t.tld)} />
         </div>
       </section>
 
-      {prices.length ? (
-        <section className="mx-auto max-w-4xl px-4 pt-14 sm:px-6" aria-labelledby="tld-prices">
-          <h2 id="tld-prices" className="text-center text-2xl font-extrabold tracking-tight text-heading">Domain prices</h2>
-          <p className="mt-2 text-center text-sm text-ink-dim">1-year prices in Taka, straight from our billing system.</p>
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-white/10 bg-surface">
-            <table className="w-full min-w-[480px] text-sm">
-              <thead>
-                <tr className="border-b border-white/10 text-left text-xs tracking-wider text-ink-dim uppercase">
-                  <th className="px-5 py-3 font-semibold">Extension</th>
-                  <th className="px-5 py-3 font-semibold">Register</th>
-                  <th className="px-5 py-3 font-semibold">Renew</th>
-                  <th className="px-5 py-3 font-semibold">Transfer</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/10">
-                {prices.map((t) => (
-                  <tr key={t.tld}>
-                    <td className="px-5 py-3 font-mono font-semibold text-heading">.{t.tld}</td>
-                    <td className="px-5 py-3 font-semibold text-heading">{taka(t.register)}</td>
-                    <td className="px-5 py-3 text-ink">{taka(t.renew)}</td>
-                    <td className="px-5 py-3 text-ink">{taka(t.transfer)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-center text-xs text-ink-dim">
-            To transfer a domain you own, search for it above and press Transfer. We ask for the EPP code at checkout.
-          </p>
-        </section>
-      ) : null}
+      <section className="mx-auto max-w-4xl px-4 pt-14 sm:px-6" aria-labelledby="tld-prices">
+        <h2 id="tld-prices" className="text-center text-2xl font-extrabold tracking-tight text-heading">Domain prices</h2>
+        {prices.length ? (
+          <>
+            <p className="mt-2 text-center text-sm text-ink-dim">Prices for 1 year. The renewal price applies from the second year.</p>
+            <TldPrices prices={prices} />
+          </>
+        ) : (
+          <p className="mt-2 text-center text-sm text-ink-dim">The price list could not be loaded just now. Please refresh in a minute.</p>
+        )}
+      </section>
 
       <section className="mx-auto max-w-5xl px-4 pt-16 sm:px-6">
         <div className="grid gap-4 sm:grid-cols-3">

@@ -119,6 +119,7 @@ const PROBES: [string, Record<string, Param>][] = [
   ["DomainGetLockingStatus", { domainid: 0 }],
   ["DomainUpdateLockingStatus", { domainid: 0, lockstatus: 1 }],
   ["DomainGetWhoisInfo", { domainid: 0 }],
+  ["DomainUpdateWhoisInfo", { domainid: 0, xml: "" }],
   ["DomainRequestEPP", { domainid: 0 }],
   ["DomainToggleIdProtect", { domainid: 0, idprotect: 1 }],
   ["UpdateClientDomain", { domainid: 0 }],

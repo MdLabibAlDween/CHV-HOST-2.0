@@ -879,25 +879,27 @@ export const whmcsBackend: Backend = {
   },
 
   async tldPrice(tld, currencyCode, type = "register") {
-    const row = (await this.tldPriceList(currencyCode)).find((t) => t.tld === tld.replace(/^\./, "").toLowerCase());
+    const list = await this.tldPriceList(currencyCode).catch(() => []);
+    const row = list.find((t) => t.tld === tld.replace(/^\./, "").toLowerCase());
     return row ? row[type] : null;
   },
 
   async tldPriceList(currencyCode) {
     const currencyid = await currencyIdFor(currencyCode);
-    try {
-      const r = await whmcs<{ pricing?: Record<string, Partial<Record<"register" | "transfer" | "renew", Record<string, string>>>> }>(
-        "GetTLDPricing",
-        { currencyid },
-        { revalidate: 3600, tags: ["catalog"] },
-      );
-      const one = (v?: Record<string, string>) => {
-        const n = Number(v?.["1"]);
-        return v?.["1"] !== undefined && Number.isFinite(n) && n >= 0 ? n : null;
-      };
-      return Object.entries(r.pricing ?? {}).map(([tld, p]) => ({ tld, register: one(p.register), transfer: one(p.transfer), renew: one(p.renew) }));
-    } catch {
-      return [];
-    }
+    type Row = Partial<Record<"register" | "transfer" | "renew", Record<string, string>>> & { group?: unknown; addons?: { idprotect?: unknown } };
+    // same one-minute sync as the plans, and cleared by the admin "sync" button
+    const r = await whmcs<{ pricing?: Record<string, Row> }>("GetTLDPricing", { currencyid }, { revalidate: 60, tags: ["catalog"] });
+    const one = (v?: Record<string, string>) => {
+      const n = Number(v?.["1"]);
+      return v?.["1"] !== undefined && Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    return Object.entries(r.pricing ?? {}).map(([tld, p]) => ({
+      tld: tld.replace(/^\./, "").toLowerCase(),
+      register: one(p.register),
+      transfer: one(p.transfer),
+      renew: one(p.renew),
+      group: /^(hot|new|sale)$/i.test(s(p.group)) ? s(p.group).toLowerCase() : undefined,
+      idProtect: typeof p.addons?.idprotect === "boolean" ? p.addons.idprotect : undefined,
+    }));
   },
 };

@@ -237,6 +237,10 @@ export interface TldPrice {
   register: number | null;
   transfer: number | null;
   renew: number | null;
+  /** Hot, New or Sale tag from WHMCS's Domain Pricing page */
+  group?: string;
+  /** whether WHMCS offers ID protection for this extension; undefined when it doesn't say */
+  idProtect?: boolean;
 }
 
 export interface Department {
@@ -303,7 +307,7 @@ export interface Backend {
   removeUser(clientId: number, userId: number): Promise<void>;
   /** 1-year price for registering (default) or transferring a domain with this extension; null when not sold */
   tldPrice(tld: string, currencyCode: string, type?: "register" | "transfer"): Promise<number | null>;
-  /** every extension WHMCS sells, with 1-year register, transfer and renew prices */
+  /** every extension WHMCS sells, with 1-year register, transfer and renew prices; throws when WHMCS can't be read */
   tldPriceList(currencyCode: string): Promise<TldPrice[]>;
 }
 

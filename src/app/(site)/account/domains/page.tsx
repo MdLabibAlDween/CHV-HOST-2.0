@@ -1,18 +1,23 @@
 import Link from "next/link";
 import { backend } from "@/lib/backend";
+import type { Domain } from "@/lib/backend/types";
 import { requireCustomer } from "@/lib/session";
 import { Empty, fmtDate, PageTitle, StatusBadge } from "@/components/PortalUi";
 
 export default async function DomainsPage() {
   const c = await requireCustomer("/account/domains");
-  const domains = await backend().domains(c.clientId);
+  // active first, then the ones expiring soonest
+  const rank = (d: Domain) => (d.status === "Active" ? 0 : /^pending/i.test(d.status) ? 1 : 2);
+  const domains = (await backend().domains(c.clientId)).sort((x, y) => rank(x) - rank(y) || x.expiryDate.localeCompare(y.expiryDate));
   return (
     <div>
       <PageTitle title="Domains">
         <Link href="/domains" className="btn btn-primary !py-2 text-sm">Register a domain</Link>
       </PageTitle>
       {domains.length === 0 ? (
-        <Empty text="No domains on this account yet." />
+        <Empty text="No domains on this account yet.">
+          <Link href="/domains" className="btn btn-primary !py-2 text-sm">Search for a domain</Link>
+        </Empty>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
           <table className="w-full min-w-[720px] text-left text-sm">

@@ -14,10 +14,6 @@ type Result = {
   transfer?: number | null;
 };
 
-const QUICK_TLDS = [".com", ".net", ".org", ".xyz", ".shop"];
-/** extensions tried as alternatives when a name is taken (popular and cheap first) */
-const ALT_TLDS = [".com", ".net", ".xyz", ".shop", ".online", ".site", ".org", ".info"];
-
 const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
 
 /**
@@ -26,7 +22,7 @@ const taka = (n: number) => `৳${n.toLocaleString("en-US")}`;
  *   because the visitor most likely does not own it).
  * - Transfer: for a domain the visitor owns; it must already be registered.
  */
-export function DomainSearch({ initialQuery = "" }: { whmcsUrl?: string; initialQuery?: string }) {
+export function DomainSearch({ initialQuery = "", tlds }: { initialQuery?: string; /** extensions to suggest, without the dot, from WHMCS */ tlds: string[] }) {
   const [mode, setMode] = useState<Mode>("register");
   const [q, setQ] = useState(initialQuery);
   const [results, setResults] = useState<Result[]>([]);
@@ -80,9 +76,10 @@ export function DomainSearch({ initialQuery = "" }: { whmcsUrl?: string; initial
     if (m === "register" && r.status === "taken") {
       const name = domain.slice(0, domain.indexOf("."));
       const tld = domain.slice(domain.indexOf("."));
-      const tries = ALT_TLDS.filter((t) => t !== tld)
+      const tries = tlds
+        .filter((t) => `.${t}` !== tld)
         .slice(0, 5)
-        .map((t) => name + t);
+        .map((t) => `${name}.${t}`);
       setSuggesting(true);
       const found = (await Promise.all(tries.map(check))).filter((x) => x.status === "available" && x.price != null);
       setSuggestions(found);
@@ -155,21 +152,21 @@ export function DomainSearch({ initialQuery = "" }: { whmcsUrl?: string; initial
         <p className="mt-3 text-center text-xs text-ink-dim">
           Moving a domain you already own to CHV Host. Unlock it at your current registrar and get its EPP code; we ask for the code at checkout.
         </p>
-      ) : base ? (
+      ) : base && tlds.length ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-dim">Try:</span>
-          {QUICK_TLDS.map((t) => (
+          {tlds.slice(0, 6).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => {
-                setQ(base + t);
-                void run(base + t);
+                setQ(`${base}.${t}`);
+                void run(`${base}.${t}`);
               }}
               className="rounded-full border border-white/10 px-3 py-1 font-mono text-xs text-ink transition hover:border-primary/50 hover:text-heading"
             >
               {base}
-              <span className="text-accent">{t}</span>
+              <span className="text-accent">.{t}</span>
             </button>
           ))}
         </div>
@@ -184,7 +181,7 @@ export function DomainSearch({ initialQuery = "" }: { whmcsUrl?: string; initial
                 {mode === "transfer" && r.status === "available" ? (
                   <p className="mt-0.5 text-xs text-ink-dim">This domain isn&apos;t registered yet, so there is nothing to transfer. Switch to &quot;Register a new domain&quot;.</p>
                 ) : mode === "register" && r.status === "taken" ? (
-                  <p className="mt-0.5 text-xs text-ink-dim">Someone already owns this name. See the available alternatives below.</p>
+                  <p className="mt-0.5 text-xs text-ink-dim">Someone already owns this name.{suggestions.length ? " See the available alternatives below." : ""}</p>
                 ) : r.message ? (
                   <p className="mt-0.5 text-xs text-ink-dim">{r.message}</p>
                 ) : null}
