@@ -113,6 +113,7 @@ export function PlaceOrderForm({
   transfers?: { id: string; domain: string }[];
 }) {
   const [state, action, pending] = useActionState(placeOrderAction, null);
+  const defaultModule = methods.some((m) => m.module === "zinipay") ? "zinipay" : methods[0]?.module;
   return (
     <form action={action} className="space-y-5">
       {transfers.length ? (
@@ -146,10 +147,14 @@ export function PlaceOrderForm({
       <fieldset>
         <legend className="mb-3 text-sm font-semibold text-heading">Payment method</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          {methods.map((m, i) => (
+          {methods.map((m) => (
             <label key={m.module} className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-ink has-[:checked]:border-blue-400 has-[:checked]:bg-blue-600/10">
-              <input type="radio" name="payment" value={m.module} defaultChecked={i === 0} className="accent-blue-600" />
-              {m.name}
+              <input type="radio" name="payment" value={m.module} defaultChecked={m.module === defaultModule} className="accent-blue-600" />
+              <span>
+                {m.name}
+                {m.module === "eps" ? <span className="block text-xs text-ink-dim">Cards, bank &amp; mobile wallets</span> : null}
+                {m.module === "zinipay" ? <span className="block text-xs text-ink-dim">bKash, Nagad, Rocket &amp; cards</span> : null}
+              </span>
             </label>
           ))}
         </div>

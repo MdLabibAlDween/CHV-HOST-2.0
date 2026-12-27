@@ -24,13 +24,13 @@ Without credentials the site shows sample prices copied from the old pricing pag
 - 3D "living logo" hero (React Three Fiber) with a vector fallback for low-end devices and reduced motion
 - Home, 11 service pages, pricing, domains, contact, 404
 - Live catalog from WHMCS `GetProducts` / `GetCurrencies`, cached 1 minute, "Sync now" in admin
-- Customer sign-up/login, cart, checkout, ZiniPay payments, `/account` client portal:
+- Customer sign-up/login, cart, checkout (ZiniPay + EPS), `/account` client portal:
   - services (cPanel, email, VPS controls, cancellation request), orders, domains, invoices with pay/print/payment history, transactions, add funds (account credit top-up), quotes, tickets, announcements, users, billing contacts, profile
 - Admin panel at `/admin`:
   - **WHMCS**: overview, clients (with **Log in as client**), orders, invoices, services, domains, tickets, products, promotions and system tools — all reading and writing WHMCS through its API
   - **Website**: content, FAQ, reviews, legal pages, site settings, plan visibility, ZiniPay ledger and leads
 
-See `docs/WHMCS-ADMIN-CONTROL.md` for the WHMCS API actions the admin pages need and `docs/CLIENT-PORTAL.md` for the customer portal features.
+See `docs/WHMCS-ADMIN-CONTROL.md` for the WHMCS API actions the admin pages need, `docs/CLIENT-PORTAL.md` for the customer portal features and `docs/PAYMENTS-EPS.md` for the ZiniPay + EPS payment setup.
 
 ## Deploy
 

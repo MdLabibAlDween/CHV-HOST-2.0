@@ -134,6 +134,7 @@ interface RawClient {
   email: string;
   phonenumber?: string;
   address1?: string;
+  address2?: string;
   city?: string;
   state?: string;
   postcode?: string;
@@ -541,6 +542,13 @@ export const whmcsBackend: Backend = {
       name: `${c.firstname} ${c.lastname}`.trim(),
       email: c.email,
       creditTopUp: creditTopUp || undefined,
+      phone: s(c.phonenumber),
+      address1: s(c.address1),
+      address2: s(c.address2),
+      city: s(c.city),
+      state: s(c.state),
+      postcode: s(c.postcode),
+      country: s(c.country),
     };
   },
 

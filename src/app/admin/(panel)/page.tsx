@@ -4,6 +4,7 @@ import { getRawCatalog } from "@/lib/catalog";
 import { getContent, getLeads } from "@/lib/content";
 import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs";
 import { zinipayConfigured } from "@/lib/zinipay";
+import { epsConfigured } from "@/lib/eps";
 import { listPayments } from "@/lib/payments";
 import { virtualizorCheck, virtualizorConfigured, virtualizorPanelUrl } from "@/lib/virtualizor";
 import { clearErrorsAction, syncNowAction } from "../actions";
@@ -18,7 +19,7 @@ export default async function Dashboard() {
   // the layout's check runs in parallel with this page, so check here before loading any data
   await requireAdmin();
   const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
-  const [vz, errors, content] = await Promise.all([virtualizorCheck(), recentErrors(15), getContent()]);
+  const [vz, errors, content, epsOn] = await Promise.all([virtualizorCheck(), recentErrors(15), getContent(), epsConfigured()]);
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;
   const newLeads = leads.filter((l) => Date.parse(l.at) > week).length;
@@ -83,17 +84,28 @@ export default async function Dashboard() {
           </form>
         </Card>
 
-        <Card title="Online payments" sub="ZiniPay: bKash, Nagad, Rocket and cards">
-          <Status ok={zinipayConfigured()} label={zinipayConfigured() ? "API key set (first payment confirms it works)" : "ZiniPay not set up"} />
+        <Card title="Online payments" sub="ZiniPay and EPS: bKash, Nagad, Rocket, cards and mobile wallets">
+          <div className="flex flex-wrap items-center gap-2">
+            <Status ok={zinipayConfigured()} label={zinipayConfigured() ? "ZiniPay API key set" : "ZiniPay not set up"} />
+            <Status ok={epsOn} label={epsOn ? "EPS ready" : "EPS not configured"} />
+          </div>
           <p className="mt-3 text-sm text-ink-dim">
-            Customers pay invoices on this site. Each payment is verified with ZiniPay and recorded on the WHMCS invoice, so WHMCS sets the service up as usual.
+            Customers pay invoices on this site with ZiniPay or EPS. Each payment is verified with the gateway and recorded on the WHMCS invoice, so WHMCS sets the service up as usual.
           </p>
           {!zinipayConfigured() ? (
             <div className="mt-4">
-              <Notice tone="warn">Add ZINIPAY_API_KEY and APP_BASE_URL to the server environment to take payments.</Notice>
+              <Notice tone="warn">Add ZINIPAY_API_KEY and APP_BASE_URL to the server environment to take ZiniPay payments.</Notice>
             </div>
           ) : null}
-          <Link href="/admin/payments" className="mt-5 inline-block text-sm font-semibold text-accent hover:underline">View payments →</Link>
+          {!epsOn ? (
+            <div className="mt-4">
+              <Notice tone="warn">EPS is not wired up yet — save its credentials on the Payment gateways page to offer it at checkout.</Notice>
+            </div>
+          ) : null}
+          <div className="mt-5 flex flex-wrap gap-4">
+            <Link href="/admin/gateways" className="text-sm font-semibold text-accent hover:underline">Payment gateways →</Link>
+            <Link href="/admin/payments" className="text-sm font-semibold text-accent hover:underline">View payments →</Link>
+          </div>
         </Card>
       </div>
 

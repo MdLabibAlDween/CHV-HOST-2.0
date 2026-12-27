@@ -220,6 +220,12 @@ export const demoBackend: Backend = {
       name: c ? `${c.firstname} ${c.lastname}`.trim() : "",
       email: c?.email ?? "",
       creditTopUp: creditTopUp || undefined,
+      phone: c?.phonenumber ?? "",
+      address1: c?.address1 ?? "",
+      city: c?.city ?? "",
+      state: c?.state ?? "",
+      postcode: c?.postcode ?? "",
+      country: c?.country ?? "BD",
     };
   },
 

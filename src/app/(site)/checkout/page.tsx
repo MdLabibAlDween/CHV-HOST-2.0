@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { money, priceCart, readCart } from "@/lib/cart";
 import { getCustomer } from "@/lib/session";
 import { backend } from "@/lib/backend";
+import { epsConfigured } from "@/lib/eps";
 import { LoginForm, RegisterForm } from "@/components/AuthForms";
 import { PlaceOrderForm } from "@/components/CartControls";
 import { logoutAction } from "@/app/actions/customer";
@@ -18,7 +19,10 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const { lines, currency, subtotal } = priced;
   const total = `${money(subtotal, currency)}${priced.hasUnpriced ? " +" : ""}`;
   const b = backend();
-  const methods = customer ? await b.paymentMethods() : [];
+  const allMethods = customer ? await b.paymentMethods() : [];
+  // Only offer gateways this site can actually complete: ZiniPay, and EPS once its credentials are saved (admin/gateways or EPS_* env).
+  const epsReady = customer && b.kind !== "demo" ? await epsConfigured() : false;
+  const methods = b.kind === "demo" ? allMethods : allMethods.filter((m) => m.module === "zinipay" || (m.module === "eps" && epsReady));
 
   return (
     <div className="relative mx-auto max-w-6xl px-4 pt-12 sm:px-6 lg:pt-16">
@@ -98,7 +102,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
             <span className="font-mono text-lg font-bold text-heading">{total}</span>
           </div>
           <ul className="mt-6 space-y-2.5 border-t border-white/10 pt-5 text-xs text-ink-dim">
-            {["Free SSL on every website", "Support in Bangla and English, 24/7", "Secure payment with bKash, Nagad, Rocket or card"].map((t) => (
+            {["Free SSL on every website", "Support in Bangla and English, 24/7", "Secure payment with bKash, Nagad, Rocket, cards & wallets", "ZiniPay and EPS verified payments"].map((t) => (
               <li key={t} className="flex items-start gap-2">
                 <svg viewBox="0 0 20 20" className="mt-px h-4 w-4 shrink-0 text-good" aria-hidden>
                   <circle cx="10" cy="10" r="8" fill="currentColor" fillOpacity="0.15" />

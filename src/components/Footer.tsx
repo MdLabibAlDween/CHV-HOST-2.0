@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { SiteContent } from "@/lib/content";
 import { BrandLogo } from "./LogoMark";
-import { PaymentLogos } from "./PaymentLogos";
 
 /* Social icon paths from simple-icons (CC0). LinkedIn is not in that set, so it uses a simple "in" mark. */
 const SOCIAL: Record<string, { label: string; path?: string }> = {
@@ -164,11 +163,24 @@ export function Footer({ content }: { content: SiteContent }) {
         </div>
       </div>
 
-      {/* bottom bar */}
+      {/* payment methods strip + bottom bar */}
       <div className="relative border-t border-line">
-        <div className="mx-auto flex max-w-7xl flex-col-reverse items-center justify-between gap-5 px-5 py-6 sm:px-6 md:flex-row">
+        <div className="mx-auto max-w-7xl px-5 pt-8 sm:px-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/payments/pay-with-eps.png"
+            width={1600}
+            height={82}
+            loading="lazy"
+            alt="Pay with Visa, Mastercard, American Express, Diners Club, CellFin, Nagad, Rocket, Tap, Meghna Pay, OK Wallet, Upay, bKash — Verified by EPS"
+            className="h-auto w-full rounded-xl"
+          />
+        </div>
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 py-6 sm:px-6 md:flex-row">
           <p className="text-center text-xs text-ink-dim md:text-left">© {new Date().getFullYear()} CHV Host. All rights reserved.</p>
-          <PaymentLogos className="justify-center" />
+          <p className="text-center text-xs text-ink-dim">
+            Payments by <span className="font-semibold text-ink">ZiniPay</span> &amp; <span className="font-semibold text-ink">EPS</span>
+          </p>
         </div>
       </div>
     </footer>

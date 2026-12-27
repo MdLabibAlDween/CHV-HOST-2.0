@@ -43,7 +43,8 @@ const NAV_GROUPS: { title?: string; items: NavItem[] }[] = [
     title: "Business",
     items: [
       { href: "/admin/plans", label: "Plan visibility", d: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
-      { href: "/admin/payments", label: "ZiniPay ledger", d: "M3 7h18v10H3zM3 11h18M7 15h3" },
+      { href: "/admin/gateways", label: "Payment gateways", d: "M3 7h18v10H3zM3 11h18M7 15h3M16 15h1" },
+      { href: "/admin/payments", label: "Payments ledger", d: "M4 5h16v14H4zM8 9h8M8 13h5" },
       { href: "/admin/leads", label: "Leads", d: "M4 5h16v11H8l-4 4zM8 9h8M8 12h5" },
     ],
   },

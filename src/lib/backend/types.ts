@@ -106,6 +106,14 @@ export interface PayableInvoice {
   email: string;
   /** true when every line item is an account credit top-up */
   creditTopUp?: boolean;
+  /** billing details some gateways (EPS) need to start a payment */
+  phone?: string;
+  address1?: string;
+  address2?: string;
+  city?: string;
+  state?: string;
+  postcode?: string;
+  country?: string;
 }
 
 export interface CustomerOrderItem {
