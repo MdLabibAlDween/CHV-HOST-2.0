@@ -38,7 +38,11 @@ export default async function Dashboard() {
 
   return (
     <div className="max-w-6xl space-y-8">
-      <PageHead title="Dashboard" sub="Website content lives here. Customers, orders, services and invoices stay in WHMCS and are created over its API." />
+      <PageHead title="Dashboard" sub="Website content lives here. Clients, orders, invoices, services, domains, tickets and products are managed in WHMCS control — everything is written straight to WHMCS over its API.">
+        <Link href="/admin/whmcs" className="btn btn-primary !px-4 !py-2 text-sm">
+          Open WHMCS control
+        </Link>
+      </PageHead>
 
       <div className="grid gap-4 sm:grid-cols-3">
         {stats.map(([k, v, s]) => (

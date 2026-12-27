@@ -27,6 +27,10 @@ export interface WhmcsOptions {
   tags?: string[];
   /** Request timeout in ms (default 15 s). AddOrder can be slow while WHMCS sends emails. */
   timeoutMs?: number;
+  /** Override the API credential (used by the admin panel's optional dedicated WHMCS_ADMIN_* credential). */
+  identifier?: string;
+  secret?: string;
+  accessKey?: string;
 }
 
 /** True when the call may still have run in WHMCS (timeout or connection lost), so the outcome is unknown. */
@@ -37,15 +41,18 @@ export async function whmcs<T = Record<string, unknown>>(
   params: Record<string, Param> = {},
   opts: WhmcsOptions = {},
 ): Promise<T & { result: string }> {
-  if (!whmcsConfigured()) throw new WhmcsError("WHMCS API credentials are not configured", action);
+  const identifier = opts.identifier ?? process.env.WHMCS_IDENTIFIER;
+  const secret = opts.secret ?? process.env.WHMCS_SECRET;
+  if (!identifier || !secret) throw new WhmcsError("WHMCS API credentials are not configured", action);
+  const accessKey = opts.accessKey ?? process.env.WHMCS_ACCESS_KEY;
 
   const body = new URLSearchParams({
     action,
-    identifier: process.env.WHMCS_IDENTIFIER!,
-    secret: process.env.WHMCS_SECRET!,
+    identifier,
+    secret,
     responsetype: "json",
   });
-  if (process.env.WHMCS_ACCESS_KEY) body.set("accesskey", process.env.WHMCS_ACCESS_KEY);
+  if (accessKey) body.set("accesskey", accessKey);
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null) body.set(k, String(v));
   }

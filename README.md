@@ -23,10 +23,14 @@ Without credentials the site shows sample prices copied from the old pricing pag
 
 - 3D "living logo" hero (React Three Fiber) with a vector fallback for low-end devices and reduced motion
 - Home, 11 service pages, pricing, domains, contact, 404
-- Live catalog from WHMCS `GetProducts` / `GetCurrencies`, cached 15 minutes, "Sync now" in admin
-- Domain search via WHMCS `DomainWhois`, real ping test, contact form saving leads
-- Admin panel: login, dashboard and sync, site content editor, product badges/taglines/hide, page-to-group mapping, leads
+- Live catalog from WHMCS `GetProducts` / `GetCurrencies`, cached 1 minute, "Sync now" in admin
+- Customer sign-up/login, cart, checkout, ZiniPay payments, `/account` client portal (services, VPS controls, domains, invoices, tickets, profile, users)
+- Admin panel at `/admin`:
+  - **WHMCS**: overview, clients, orders, invoices, services, domains, tickets, products, promotions and system tools — all reading and writing WHMCS through its API
+  - **Website**: content, FAQ, reviews, legal pages, site settings, plan visibility, ZiniPay ledger and leads
 
-## Next (per the PRD)
+See `docs/WHMCS-ADMIN-CONTROL.md` for the WHMCS API actions the admin pages need (or the optional separate `WHMCS_ADMIN_*` credential).
 
-Native sign-up and login, cart, checkout with bKash/Nagad/ZiniPay, and the `/account` client portal. Until then, Order buttons and Client Area go to the WHMCS cart and client area.
+## Deploy
+
+Push to `main` on GitHub; the server cron pulls, builds and switches the live release automatically (about 2 minutes). See `deploy/README.md`.

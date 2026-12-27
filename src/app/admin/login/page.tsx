@@ -16,7 +16,7 @@ export default async function AdminLogin() {
       <div className="relative w-full max-w-sm rounded-3xl border border-white/10 bg-surface p-8 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
         <BrandLogo onDark className="h-12 w-auto" priority />
         <h1 className="mt-6 text-2xl font-extrabold tracking-tight text-heading">Admin panel</h1>
-        <p className="mt-1 text-sm text-ink-dim">Sign in to edit the website.</p>
+        <p className="mt-1 text-sm text-ink-dim">Sign in to manage the website and WHMCS.</p>
         {adminConfigured() ? (
           <LoginForm />
         ) : (
