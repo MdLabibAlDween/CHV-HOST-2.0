@@ -65,9 +65,10 @@ settings take priority.
 
 ## Footer
 
-The payment strip image (`public/payments/pay-with-eps.png`, Visa, Mastercard,
-Amex, Diners, CellFin, Nagad, Rocket, Tap, Meghna Pay, OK Wallet, Upay, bKash,
-Verified by EPS) is shown in the site footer and on the invoice payment box.
+The payment strip image (`public/payments/pay-with-eps.png`, 1600×286: Visa,
+Mastercard, American Express, DBBL Nexus, UnionPay, Rocket, OK Wallet, Tap,
+Meghna Pay, Islami Bank M Cash, Upay, CellFin, Verified by EPS — Easy Payment
+System) is shown in the site footer and on the invoice payment box.
 
 ## Logs
 

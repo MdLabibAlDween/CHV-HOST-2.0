@@ -170,10 +170,10 @@ export function Footer({ content }: { content: SiteContent }) {
           <img
             src="/payments/pay-with-eps.png"
             width={1600}
-            height={82}
+            height={286}
             loading="lazy"
-            alt="Pay with Visa, Mastercard, American Express, Diners Club, CellFin, Nagad, Rocket, Tap, Meghna Pay, OK Wallet, Upay, bKash — Verified by EPS"
-            className="h-auto w-full rounded-xl"
+            alt="Pay with Visa, Mastercard, American Express, DBBL Nexus, UnionPay, Rocket, OK Wallet, Tap, Meghna Pay, Islami Bank M Cash, Upay, CellFin — Verified by EPS"
+            className="h-auto w-full rounded-xl bg-white"
           />
         </div>
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 py-6 sm:px-6 md:flex-row">
