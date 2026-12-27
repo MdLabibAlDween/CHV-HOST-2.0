@@ -7,6 +7,7 @@ import { VpsControls } from "@/components/VpsControls";
 import { ServerAccess } from "@/components/ServerAccess";
 import { HostingEmailManager } from "@/components/HostingEmailManager";
 import { HostingPasswordForm } from "@/components/HostingPasswordForm";
+import { CancelRequestForm } from "@/components/PortalForms";
 import { virtualizorConfigured, virtualizorPanelUrl, vpsInfo, type VpsInfo } from "@/lib/virtualizor";
 import { CPANEL_APPS, CpanelError, listEmailAccounts, mailDomains } from "@/lib/cpanel";
 
@@ -354,6 +355,16 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
             ) : null}
           </div>
         </section>
+      ) : null}
+
+      {!/^(cancelled|terminated)$/i.test(service.status) ? (
+        <details className="rounded-2xl border border-white/10 bg-surface p-5 sm:p-6">
+          <summary className="cursor-pointer text-sm font-semibold text-heading">Request cancellation</summary>
+          <p className="mt-2 mb-4 text-sm text-ink-dim">
+            Tell us if you want to end this service. A cancellation request is sent to our team; nothing is removed until it is reviewed and confirmed by email.
+          </p>
+          <CancelRequestForm serviceId={service.id} />
+        </details>
       ) : null}
 
       <div className="flex flex-wrap gap-2">

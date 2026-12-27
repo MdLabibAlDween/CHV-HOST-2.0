@@ -89,7 +89,12 @@ export interface Invoice extends InvoiceSummary {
   balance: number;
   paymentMethod: string;
   items: { description: string; amount: number }[];
+  notes?: string;
+  datePaid?: string;
 }
+
+/** Line item description used on invoices created by the customer portal "Add funds" page. */
+export const CREDIT_TOPUP_PREFIX = "Account credit top-up";
 
 export interface PayableInvoice {
   id: number;
@@ -99,7 +104,94 @@ export interface PayableInvoice {
   currencyCode: string;
   name: string;
   email: string;
+  /** true when every line item is an account credit top-up */
+  creditTopUp?: boolean;
 }
+
+export interface CustomerOrderItem {
+  type: string;
+  product: string;
+  domain: string;
+  billingCycle: string;
+  amount: number;
+  status: string;
+  relid: number;
+}
+
+export interface CustomerOrder {
+  id: number;
+  ordernum: string;
+  date: string;
+  status: string;
+  total: number;
+  currencyPrefix: string;
+  currencySuffix: string;
+  invoiceId: number;
+  paymentMethodName: string;
+  items: CustomerOrderItem[];
+}
+
+export interface CustomerTransaction {
+  id: number;
+  date: string;
+  gateway: string;
+  description: string;
+  amountIn: number;
+  amountOut: number;
+  fees: number;
+  transid: string;
+  invoiceId: number;
+}
+
+export interface QuoteItem {
+  id: number;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+}
+
+export interface CustomerQuote {
+  id: number;
+  subject: string;
+  stage: string;
+  dateCreated: string;
+  validUntil: string;
+  dateAccepted: string;
+  total: number;
+  subtotal: number;
+  currencyPrefix: string;
+  notes: string;
+  items: QuoteItem[];
+}
+
+export interface ContactInput {
+  firstname: string;
+  lastname: string;
+  companyname: string;
+  email: string;
+  address1: string;
+  address2: string;
+  city: string;
+  state: string;
+  postcode: string;
+  country: string;
+  phonenumber: string;
+}
+
+export interface CustomerContact extends ContactInput {
+  id: number;
+}
+
+export interface Announcement {
+  id: number;
+  date: string;
+  title: string;
+  /** HTML written by staff in WHMCS; sanitise before rendering */
+  body: string;
+}
+
+export type CancelRequestType = "Immediate" | "End of Billing Period";
 
 export interface Service {
   id: number;
@@ -311,6 +403,27 @@ export interface Backend {
   tldPrice(tld: string, currencyCode: string, type?: "register" | "transfer"): Promise<{ amount: number; years: number } | null>;
   /** every extension WHMCS sells, with register, transfer and renew prices for the shortest term; throws when WHMCS can't be read */
   tldPriceList(currencyCode: string): Promise<TldPrice[]>;
+  /** order history for this client, newest first */
+  orders(clientId: number): Promise<CustomerOrder[]>;
+  /** recorded payments / transactions for this client, newest first */
+  transactions(clientId: number): Promise<CustomerTransaction[]>;
+  /** quotes sent to this client */
+  quotes(clientId: number): Promise<CustomerQuote[]>;
+  /** accepts a delivered quote (creates its invoice); refuses quotes of other clients */
+  acceptQuote(clientId: number, quoteId: number): Promise<void>;
+  /** billing contacts saved on the client account */
+  contacts(clientId: number): Promise<CustomerContact[]>;
+  addContact(clientId: number, input: ContactInput): Promise<void>;
+  updateContact(clientId: number, contactId: number, input: ContactInput): Promise<void>;
+  deleteContact(clientId: number, contactId: number): Promise<void>;
+  /** published WHMCS announcements, newest first */
+  announcements(): Promise<Announcement[]>;
+  /** asks WHMCS to cancel a service (ownership is checked here); nothing is terminated at once */
+  cancelRequest(clientId: number, serviceId: number, type: CancelRequestType, reason: string): Promise<void>;
+  /** creates an unpaid invoice that adds account credit once paid; returns the invoice id */
+  createTopUpInvoice(clientId: number, amount: number): Promise<number>;
+  /** adds the top-up credit after its invoice is paid; must be safe to call more than once */
+  applyTopUpCredit(clientId: number, invoiceId: number, amount: number): Promise<void>;
 }
 
 export interface AccountUser {

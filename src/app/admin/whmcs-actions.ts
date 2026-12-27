@@ -3,14 +3,16 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { requireAdmin } from "@/lib/admin-auth";
+import { currentAdmin, requireAdmin } from "@/lib/admin-auth";
 import { isUnknownOutcome } from "@/lib/whmcs";
+import { endCustomerSession, startImpersonationSession } from "@/lib/session";
 import {
   awhmcs,
   adminApiError,
   addDays,
   dhakaDate,
   dhakaNow,
+  getClientDetails,
   list,
   num,
   phpSerializeB64,
@@ -230,6 +232,33 @@ export async function deleteClientAction(f: FormData) {
     });
     return { message: `Client #${id} deleted.`, to: "/admin/clients" };
   });
+}
+
+/** Admin "Log in as client": opens the customer portal as this client (same idea as WHMCS's login-as-client). */
+export async function impersonateClientAction(f: FormData): Promise<void> {
+  await requireAdmin();
+  const id = intOf(f, "clientid");
+  const back = safeBack(str(f, "back"), id > 0 ? `/admin/clients/${id}` : "/admin/clients");
+  if (id <= 0) redirect(flashURL(back, "err", "Invalid client ID."));
+  let error = "";
+  try {
+    const c = await getClientDetails(id);
+    const name = c.fullname || `${c.firstname} ${c.lastname}`.trim() || c.email;
+    await startImpersonationSession({ clientId: c.id, email: c.email, name });
+  } catch (e) {
+    error = adminApiError(e);
+  }
+  if (error) redirect(flashURL(back, "err", `Could not log in as the client: ${error}`));
+  redirect("/account");
+}
+
+/** Ends an admin "Log in as client" session and goes back to the client's admin page. */
+export async function exitImpersonationAction(f: FormData): Promise<void> {
+  const clientId = intOf(f, "clientid");
+  await endCustomerSession();
+  const admin = await currentAdmin();
+  if (admin) redirect(clientId > 0 ? `/admin/clients/${clientId}` : "/admin");
+  redirect("/");
 }
 
 /* ------------------------------------------------------------------ */

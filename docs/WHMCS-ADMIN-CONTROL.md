@@ -86,13 +86,17 @@ role for Option A):
 | Section | Actions |
 |---|---|
 | Overview & system | `GetStats`, `GetActivityLog`, `GetAutomationLog`, `GetHealthStatus`, `GetServers`, `WhmcsDetails`, `GetAdminDetails`, `GetStaffOnline` |
-| Clients | `GetClients`, `GetClientsDetails`, `AddClient`, `UpdateClient`, `AddCredit`, `GetCredits`, `AddClientNote`, `GetClientGroups`, `CloseClient`, `DeleteClient`, `ResetPassword`, `SendEmail` |
+| Clients | `GetClients`, `GetClientsDetails`, `AddClient`, `UpdateClient`, `AddCredit`, `GetCredits`, `AddClientNote`, `GetClientGroups`, `CloseClient`, `DeleteClient`, `ResetPassword`, `SendEmail`, `GetContacts`, `AddContact`, `UpdateContact`, `DeleteContact` |
 | Orders | `GetOrders`, `GetOrderStatuses`, `AddOrder`, `AcceptOrder`, `CancelOrder`, `FraudOrder`, `PendingOrder`, `DeleteOrder` |
-| Invoices & billing | `GetInvoices`, `GetInvoice`, `CreateInvoice`, `UpdateInvoice`, `AddInvoicePayment`, `ApplyCredit`, `GetTransactions`, `GetCurrencies`, `GetPaymentMethods` |
-| Services | `GetClientsProducts`, `UpdateClientProduct`, `ModuleCreate`, `ModuleSuspend`, `ModuleUnsuspend`, `ModuleTerminate`, `ModuleChangePw`, `ModuleChangePackage`, `ModuleCustom`, `UpgradeProduct` |
+| Invoices & billing | `GetInvoices`, `GetInvoice`, `CreateInvoice`, `UpdateInvoice`, `AddInvoicePayment`, `ApplyCredit`, `GetTransactions`, `GetCurrencies`, `GetPaymentMethods`, `GetQuotes`, `AcceptQuote` |
+| Services | `GetClientsProducts`, `UpdateClientProduct`, `ModuleCreate`, `ModuleSuspend`, `ModuleUnsuspend`, `ModuleTerminate`, `ModuleChangePw`, `ModuleChangePackage`, `ModuleCustom`, `UpgradeProduct`, `AddCancelRequest` |
 | Domains | `GetClientsDomains`, `DomainRenew`, `UpdateClientDomain`, `DomainGetNameservers`, `DomainUpdateNameservers`, `DomainGetLockingStatus`, `DomainUpdateLockingStatus`, `DomainGetWhoisInfo`, `DomainUpdateWhoisInfo`, `DomainRequestEPP`, `DomainToggleIdProtect`, `DomainRegister`, `DomainTransfer`, `DomainRelease`, `GetRegistrars` |
 | Tickets | `GetTickets`, `GetTicket`, `OpenTicket`, `AddTicketReply`, `AddTicketNote`, `UpdateTicket`, `DeleteTicket`, `GetSupportDepartments`, `GetSupportStatuses` |
 | Products & promotions | `GetProducts`, `AddProduct`, `GetPromotions` |
+| Client portal extras | `GetOrders`, `GetTransactions`, `GetQuotes`, `AcceptQuote`, `GetContacts`, `AddContact`, `UpdateContact`, `DeleteContact`, `GetAnnouncements`, `AddCancelRequest`, `CreateInvoice`, `AddCredit`, `GetCredits` |
+
+The same credential powers the customer portal (see `docs/CLIENT-PORTAL.md`),
+so the role needs the client-portal extras too.
 
 Missing an action only disables the matching admin button/page section; the
 rest keeps working. The permission card on `/admin/whmcs` and `/admin/system`

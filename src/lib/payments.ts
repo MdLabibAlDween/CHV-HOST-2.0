@@ -34,6 +34,10 @@ export interface PaymentEntry {
   paidAt?: string;
   /** set while AddInvoicePayment runs; stops a second recording if WHMCS answers slowly */
   recordingAt?: string;
+  /** true for invoices created by the "Add funds" page: paying them adds account credit */
+  creditTopUp?: boolean;
+  /** set once the top-up credit has been added to the client account */
+  creditApplied?: boolean;
 }
 
 const FILE = path.join(process.cwd(), "data", "payment-ledger.json");
@@ -109,6 +113,7 @@ export async function startPayment(clientId: number, invoiceId: number, origin: 
       invoiceAmount,
       status: "created",
       createdAt: new Date().toISOString(),
+      creditTopUp: inv.creditTopUp || undefined,
     });
     await write(entries);
   });
@@ -171,6 +176,12 @@ export function settlePayment(find: { ref?: string; zinipayId?: string }): Promi
           return { state: "pending", invoiceId: entry.invoiceId, retry: true };
         }
       }
+    }
+    if (entry.creditTopUp && !entry.creditApplied) {
+      // invoice is paid in WHMCS; now add the same amount to the client's account credit
+      await b.applyTopUpCredit(entry.clientId, entry.invoiceId, entry.invoiceAmount ?? entry.amount);
+      entry.creditApplied = true;
+      await write(entries);
     }
     delete entry.recordingAt;
     entry.status = "paid";

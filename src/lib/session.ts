@@ -8,6 +8,8 @@ import { redirect } from "next/navigation";
 const COOKIE = "chv_session";
 /** Non-secret cookie the header reads to show "My account" instead of "Log in". */
 export const NAME_COOKIE = "chv_name";
+/** Set only when an admin started this customer session with "Log in as client". */
+export const ACTING_COOKIE = "chv_acting";
 
 export interface CustomerSession {
   clientId: number;
@@ -43,6 +45,25 @@ export async function endCustomerSession() {
   const jar = await cookies();
   jar.delete(COOKIE);
   jar.delete(NAME_COOKIE);
+  jar.delete(ACTING_COOKIE);
+}
+
+/** Admin "Log in as client": start a normal customer session and flag it as an admin view. */
+export async function startImpersonationSession(s: { clientId: number; email: string; name: string }) {
+  await startCustomerSession(s, false);
+  const secure = process.env.NODE_ENV === "production";
+  (await cookies()).set(ACTING_COOKIE, String(s.clientId), {
+    httpOnly: true,
+    secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 12,
+  });
+}
+
+/** True when the current customer session was started from the admin panel. */
+export async function isImpersonating(): Promise<boolean> {
+  return Boolean((await cookies()).get(ACTING_COOKIE)?.value);
 }
 
 export async function getCustomer(): Promise<CustomerSession | null> {

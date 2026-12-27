@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { attempt, listClients } from "@/lib/admin-whmcs";
 import { PageHead, field } from "../../ui";
 import { Empty, ErrorNotice, FilterTabs, Flash, Pager, StatusPill, TABLE, TABLE_WRAP, TD, TH, THEAD, TR, one, pageNo, type SP } from "../../whmcs-ui";
+import { ConfirmSubmit } from "../../ConfirmSubmit";
+import { impersonateClientAction } from "../../whmcs-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -65,10 +67,11 @@ export default async function ClientsAdmin({ searchParams }: { searchParams: Pro
                   <th className={TH}>Status</th>
                   <th className={TH}>Group</th>
                   <th className={TH}>Created</th>
+                  <th className={TH}>Portal</th>
                 </tr>
               </thead>
               <tbody>
-                {d.rows.length === 0 ? <Empty colSpan={7}>No clients matched.</Empty> : null}
+                {d.rows.length === 0 ? <Empty colSpan={8}>No clients matched.</Empty> : null}
                 {d.rows.map((c) => (
                   <tr key={c.id} className={TR}>
                     <td className={`${TD} font-mono text-xs text-ink-dim`}>#{c.id}</td>
@@ -82,6 +85,17 @@ export default async function ClientsAdmin({ searchParams }: { searchParams: Pro
                     <td className={TD}><StatusPill status={c.status} /></td>
                     <td className={`${TD} font-mono text-xs text-ink-dim`}>{c.groupId || "—"}</td>
                     <td className={`${TD} text-xs whitespace-nowrap text-ink-dim`}>{c.created || "—"}</td>
+                    <td className={TD}>
+                      <form action={impersonateClientAction}>
+                        <input type="hidden" name="clientid" value={c.id} />
+                        <input type="hidden" name="back" value="/admin/clients" />
+                        <ConfirmSubmit
+                          label="Log in"
+                          message={`Log in to the customer portal as ${c.fullname || c.email}?`}
+                          className="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-ink transition hover:border-primary/40 hover:text-heading"
+                        />
+                      </form>
+                    </td>
                   </tr>
                 ))}
               </tbody>

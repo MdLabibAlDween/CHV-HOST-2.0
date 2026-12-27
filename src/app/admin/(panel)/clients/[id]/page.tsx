@@ -22,6 +22,7 @@ import {
   addCreditAction,
   closeClientAction,
   deleteClientAction,
+  impersonateClientAction,
   resetClientPasswordAction,
   updateClientAction,
 } from "../../../whmcs-actions";
@@ -80,6 +81,15 @@ export default async function ClientDetailPage({ params, searchParams }: { param
       <PageHead title={`${c.fullname || `Client #${c.id}`}`} sub={`Client #${c.id} · ${c.email}`}>
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill status={c.status} />
+          <form action={impersonateClientAction}>
+            <input type="hidden" name="clientid" value={id} />
+            <input type="hidden" name="back" value={back} />
+            <ConfirmSubmit
+              label="Log in as client"
+              message={`Log in to the customer portal as ${c.fullname || c.email}? You can return to admin from the banner at the top.`}
+              className="btn btn-ghost border border-white/10 !px-4 !py-2 text-sm"
+            />
+          </form>
           <Link href={`/admin/invoices/new?userid=${id}`} className="btn btn-primary !px-4 !py-2 text-sm">New invoice</Link>
           <Link href={`/admin/orders/new?userid=${id}`} className="btn btn-ghost border border-white/10 !px-4 !py-2 text-sm">New order</Link>
           <Link href={`/admin/tickets/new?clientid=${id}`} className="btn btn-ghost border border-white/10 !px-4 !py-2 text-sm">Open ticket</Link>

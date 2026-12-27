@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/account", "/admin", "/api", "/cart", "/checkout", "/payment", "/client-area"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/account", "/admin", "/api", "/cart", "/checkout", "/payment", "/client-area", "/print"] }],
     sitemap: "https://chvhost.com/sitemap.xml",
     host: "https://chvhost.com",
   };

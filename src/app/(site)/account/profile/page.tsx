@@ -1,10 +1,9 @@
+import Link from "next/link";
 import { backend } from "@/lib/backend";
 import { requireCustomer } from "@/lib/session";
 import { fmtMoney, PageTitle } from "@/components/PortalUi";
 import { ChangeEmailForm, ChangePasswordForm, ProfileForm, ResetForMeForm } from "@/components/AccountForms";
 import { logoutAction } from "@/app/actions/customer";
-
-const BILLING = (process.env.WHMCS_URL ?? "https://billing.chvhost.com").replace(/\/includes\/api\.php$/, "").replace(/\/$/, "");
 
 export default async function ProfilePage() {
   const c = await requireCustomer("/account/profile");
@@ -49,11 +48,11 @@ export default async function ProfilePage() {
       <section id="security" className="rounded-2xl border border-line bg-surface p-6">
         <h2 className="font-semibold text-heading">Two-step login</h2>
         <p className="mt-1 text-sm text-ink-dim">
-          For extra safety, turn on two-step login with an authenticator app. It is set up in the billing area; while it is on, log in there instead of here.
+          Extra sign-in protection with an authenticator app is not available on chvhost.com yet. If you need it now, open a ticket and our team will help.
         </p>
-        <a href={`${BILLING}/index.php?rp=/user/security`} target="_blank" rel="noopener" className="btn btn-ghost mt-4 inline-block border border-line">
-          Set up two-step login ↗
-        </a>
+        <Link href="/account/tickets?subject=Two-step%20login" className="btn btn-ghost mt-4 inline-block border border-line">
+          Ask support
+        </Link>
       </section>
 
       <form action={logoutAction}>

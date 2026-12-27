@@ -4,8 +4,16 @@ import { isPermissionError, isUnknownOutcome, whmcs, WhmcsError } from "../whmcs
 import { getRawCatalog } from "../catalog";
 import {
   BackendError,
+  CREDIT_TOPUP_PREFIX,
+  type Announcement,
   type Backend,
+  type CancelRequestType,
   type ClientDetails,
+  type ContactInput,
+  type CustomerContact,
+  type CustomerOrder,
+  type CustomerQuote,
+  type CustomerTransaction,
   type Domain,
   type DomainContact,
   type DomainContactSet,
@@ -27,6 +35,42 @@ function list<T>(container: unknown, key: string): T[] {
 function listEither<T>(value: unknown, key: string): T[] {
   if (Array.isArray(value)) return value as T[];
   return list<T>(value, key);
+}
+
+/** Some older WHMCS actions flatten list rows into keys like "credits[credit][0][amount]". */
+function flatRows(value: unknown, sub: string): Record<string, unknown>[] {
+  if (!value || typeof value !== "object") return [];
+  const rows: Record<string, Record<string, unknown>> = {};
+  const re = new RegExp(`^(?:[a-z0-9_]+)?\\[${sub}\\]\\[(\\d+)\\]\\[([a-z0-9_]+)\\]$`, "i");
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    const m = re.exec(k);
+    if (m) (rows[m[1]] ??= {})[m[2]] = v;
+  }
+  return Object.keys(rows)
+    .sort((a, b) => Number(a) - Number(b))
+    .map((i) => rows[i]);
+}
+
+/** Read a WHMCS list whether it is nested ({ key: { sub: [...] } }), plain, or flattened. */
+function allRows(container: unknown, key: string, sub = key): Record<string, unknown>[] {
+  const nested = listEither<Record<string, unknown>>((container as Record<string, unknown> | undefined)?.[key], sub);
+  if (nested.length) return nested;
+  const flat = flatRows(container, sub);
+  if (flat.length) return flat;
+  const inner = (container as Record<string, unknown> | undefined)?.[key];
+  return inner && typeof inner === "object" ? flatRows(inner, sub) : [];
+}
+
+/** Y-m-d in the billing system's timezone (Asia/Dhaka). */
+function whmcsDate(offsetDays = 0): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(Date.now() + offsetDays * 86_400_000));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
 const num = (v: unknown) => Number(v) || 0;
@@ -471,6 +515,8 @@ export const whmcsBackend: Backend = {
       status: s(r.status),
       paymentMethod: s(r.paymentmethod),
       currencyPrefix: await currencyPrefixFor(currencyCode),
+      notes: s(r.notes),
+      datePaid: s(r.datepaid) && !s(r.datepaid).startsWith("0000-00-00") ? s(r.datepaid) : undefined,
       items: list<Record<string, unknown>>(r.items, "item").map((it) => ({ description: s(it.description), amount: num(it.amount) })),
     };
   },
@@ -484,6 +530,8 @@ export const whmcsBackend: Backend = {
     }
     const clientId = num(r.userid);
     const c = await clientRaw(clientId);
+    const items = list<Record<string, unknown>>(r.items, "item");
+    const creditTopUp = items.length > 0 && items.every((it) => s(it.description).startsWith(CREDIT_TOPUP_PREFIX));
     return {
       id: invoiceId,
       clientId,
@@ -492,6 +540,7 @@ export const whmcsBackend: Backend = {
       currencyCode: s(c.currency_code) || "BDT",
       name: `${c.firstname} ${c.lastname}`.trim(),
       email: c.email,
+      creditTopUp: creditTopUp || undefined,
     };
   },
 
@@ -908,5 +957,245 @@ export const whmcsBackend: Backend = {
       group: /^(hot|new|sale)$/i.test(s(p.group)) ? s(p.group).toLowerCase() : undefined,
       idProtect: typeof p.addons?.idprotect === "boolean" ? p.addons.idprotect : undefined,
     }));
+  },
+
+  async orders(clientId) {
+    const r = await whmcs<{ orders?: unknown }>("GetOrders", { userid: clientId, limitnum: 100 });
+    return list<Record<string, unknown>>(r.orders, "order")
+      .filter((o) => num(o.userid) === clientId)
+      .map(
+        (o): CustomerOrder => ({
+          id: num(o.id),
+          ordernum: s(o.ordernum),
+          date: s(o.date),
+          status: s(o.status),
+          total: num(o.amount),
+          currencyPrefix: s(o.currencyprefix),
+          currencySuffix: s(o.currencysuffix),
+          invoiceId: num(o.invoiceid),
+          paymentMethodName: s(o.paymentmethodname) || s(o.paymentmethod),
+          items: list<Record<string, unknown>>(o.lineitems, "lineitem").map((li) => ({
+            type: s(li.type),
+            product: s(li.product),
+            domain: s(li.domain),
+            billingCycle: s(li.billingcycle),
+            amount: num(li.amount),
+            status: s(li.status),
+            relid: num(li.relid),
+          })),
+        }),
+      )
+      .filter((o) => o.id > 0)
+      .sort((a, b) => b.id - a.id);
+  },
+
+  async transactions(clientId) {
+    const r = await whmcs<{ transactions?: unknown }>("GetTransactions", { clientid: clientId });
+    return list<Record<string, unknown>>(r.transactions, "transaction")
+      .filter((t) => num(t.userid) === clientId)
+      .map(
+        (t): CustomerTransaction => ({
+          id: num(t.id),
+          date: s(t.date),
+          gateway: s(t.gateway),
+          description: s(t.description),
+          amountIn: num(t.amountin),
+          amountOut: num(t.amountout),
+          fees: num(t.fees),
+          transid: s(t.transid),
+          invoiceId: num(t.invoiceid),
+        }),
+      )
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  },
+
+  async quotes(clientId) {
+    const [r, catalog] = await Promise.all([
+      whmcs<{ quotes?: unknown }>("GetQuotes", { userid: clientId, limitnum: 100 }),
+      getRawCatalog().catch(() => null),
+    ]);
+    return list<Record<string, unknown>>(r.quotes, "quote")
+      .filter((q) => num(q.userid) === clientId)
+      .map((q): CustomerQuote => {
+        const currencyId = num(q.currency);
+        const prefix = catalog?.currencies.find((c) => c.id === currencyId)?.prefix ?? "";
+        const accepted = s(q.dateaccepted);
+        return {
+          id: num(q.id),
+          subject: s(q.subject),
+          stage: s(q.stage),
+          dateCreated: s(q.datecreated),
+          validUntil: s(q.validuntil),
+          dateAccepted: accepted && !accepted.startsWith("0000-00-00") ? accepted : "",
+          subtotal: num(q.subtotal),
+          total: num(q.total),
+          currencyPrefix: prefix,
+          notes: s(q.customernotes),
+          items: list<Record<string, unknown>>(q.items, "item").map((it) => ({
+            id: num(it.id),
+            description: s(it.description),
+            quantity: num(it.quantity),
+            unitPrice: num(it.unitprice),
+            discount: num(it.discount),
+          })),
+        };
+      })
+      .filter((q) => q.id > 0)
+      .sort((a, b) => b.id - a.id);
+  },
+
+  async acceptQuote(clientId, quoteId) {
+    const quote = (await this.quotes(clientId)).find((q) => q.id === quoteId);
+    if (!quote) throw new BackendError("That quote could not be found.");
+    if (!/delivered/i.test(quote.stage)) {
+      throw new BackendError("This quote can no longer be accepted online. Please open a support ticket and we will help.");
+    }
+    try {
+      await whmcs("AcceptQuote", { quoteid: quoteId }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Accepting quotes online is being set up. Please contact support.", (e as Error).message);
+      throw new BackendError("We could not accept this quote right now. Please try again or contact support.", (e as Error).message);
+    }
+  },
+
+  async contacts(clientId) {
+    const r = await whmcs<{ contacts?: unknown }>("GetContacts", { userid: clientId, limitnum: 100 });
+    return list<Record<string, unknown>>(r.contacts, "contact")
+      .filter((c) => num(c.userid) === clientId)
+      .map((c): CustomerContact => ({
+        id: num(c.id),
+        firstname: s(c.firstname),
+        lastname: s(c.lastname),
+        companyname: s(c.companyname),
+        email: s(c.email),
+        address1: s(c.address1),
+        address2: s(c.address2),
+        city: s(c.city),
+        state: s(c.state),
+        postcode: s(c.postcode),
+        country: s(c.country),
+        phonenumber: s(c.phonenumber),
+      }))
+      .filter((c) => c.id > 0);
+  },
+
+  async addContact(clientId, input: ContactInput) {
+    try {
+      await whmcs("AddContact", { clientid: clientId, ...input }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (/duplicate|already exists/i.test(msg)) throw new BackendError("A contact with that email address already exists.", msg);
+      if (isPermissionError(e)) throw new BackendError("Adding contacts online is being set up. Please open a support ticket.", msg);
+      throw new BackendError("We could not save the contact. Check the details and try again.", msg);
+    }
+  },
+
+  async updateContact(clientId, contactId, input: ContactInput) {
+    const owned = (await this.contacts(clientId)).some((c) => c.id === contactId);
+    if (!owned) throw new BackendError("Contact not found.");
+    try {
+      await whmcs("UpdateContact", { contactid: contactId, ...input }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (/duplicate|already exists/i.test(msg)) throw new BackendError("A contact with that email address already exists.", msg);
+      if (isPermissionError(e)) throw new BackendError("Editing contacts online is being set up. Please open a support ticket.", msg);
+      throw new BackendError("We could not save the contact. Check the details and try again.", msg);
+    }
+  },
+
+  async deleteContact(clientId, contactId) {
+    const owned = (await this.contacts(clientId)).some((c) => c.id === contactId);
+    if (!owned) throw new BackendError("Contact not found.");
+    try {
+      await whmcs("DeleteContact", { contactid: contactId });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Removing contacts online is being set up. Please open a support ticket.", (e as Error).message);
+      throw new BackendError("We could not remove this contact. Please try again.", (e as Error).message);
+    }
+  },
+
+  async announcements(): Promise<Announcement[]> {
+    let r: Record<string, unknown>;
+    try {
+      r = await whmcs<Record<string, unknown>>("GetAnnouncements", { limitnum: 50 });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Announcements are being set up. Please check back soon.", (e as Error).message);
+      throw new BackendError("We could not load announcements right now. Please try again in a minute.", (e as Error).message);
+    }
+    return allRows(r, "announcements", "announcement")
+      .filter((a) => {
+        const p = s(a.published);
+        return p === "" || p === "1" || p === "true";
+      })
+      .map((a) => ({
+        id: num(a.id),
+        date: s(a.date) || s(a.created_at),
+        title: s(a.title) || "Announcement",
+        body: s(a.announcement),
+      }))
+      .filter((a) => a.id > 0)
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  },
+
+  async cancelRequest(clientId, serviceId, type: CancelRequestType, reason: string) {
+    const owned = (await this.services(clientId)).some((x) => x.id === serviceId);
+    if (!owned) throw new BackendError("Service not found.");
+    try {
+      await whmcs("AddCancelRequest", { serviceid: serviceId, type, reason: reason || undefined }, { timeoutMs: SLOW_MS });
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Cancellation requests are being set up. Please open a support ticket.", (e as Error).message);
+      throw new BackendError("We could not submit the cancellation request. Please try again or open a ticket.", (e as Error).message);
+    }
+  },
+
+  async createTopUpInvoice(clientId, amount) {
+    let r: { invoiceid?: number | string };
+    try {
+      r = await whmcs<{ invoiceid?: number | string }>(
+        "CreateInvoice",
+        {
+          userid: clientId,
+          status: "Unpaid",
+          sendinvoice: 0,
+          date: whmcsDate(0),
+          duedate: whmcsDate(2),
+          itemdescription1: CREDIT_TOPUP_PREFIX,
+          itemamount1: amount,
+          itemtaxed1: 0,
+          autoapplycredit: 0,
+        },
+        { timeoutMs: SLOW_MS },
+      );
+    } catch (e) {
+      if (isPermissionError(e)) throw new BackendError("Adding funds online is being set up. Please contact support.", (e as Error).message);
+      throw new BackendError("We could not create the top-up invoice just now. Please try again in a minute.", (e as Error).message);
+    }
+    const id = num(r.invoiceid);
+    if (!id) throw new BackendError("We could not create the top-up invoice just now. Please try again in a minute.");
+    return id;
+  },
+
+  async applyTopUpCredit(clientId, invoiceId, amount) {
+    const marker = `[topup:${invoiceId}]`;
+    try {
+      const credits = await whmcs<Record<string, unknown>>("GetCredits", { clientid: clientId });
+      if (allRows(credits, "credits", "credit").some((c) => s(c.description).includes(marker))) return;
+      await whmcs(
+        "AddCredit",
+        {
+          clientid: clientId,
+          description: `Account credit top-up (invoice #${invoiceId}) ${marker}`,
+          amount,
+          type: "add",
+          date: whmcsDate(0),
+        },
+        { timeoutMs: SLOW_MS },
+      );
+    } catch (e) {
+      throw new BackendError(
+        "Your payment is recorded, but adding the account credit is taking longer than usual. It will be added automatically — contact support if it does not appear.",
+        (e as Error).message,
+      );
+    }
   },
 };
