@@ -33,7 +33,11 @@ export default async function TicketDetailPage({ params, searchParams }: { param
   if (!Number.isInteger(id) || id <= 0) notFound();
   const back = `/admin/tickets/${id}`;
 
-  const tRes = await attempt(() => getTicket(id));
+  const [tRes, deptRes, statusRes] = await Promise.all([
+    attempt(() => getTicket(id)),
+    attempt(() => departments()),
+    attempt(() => supportStatuses()),
+  ]);
   if (tRes.error) {
     return (
       <div className="max-w-4xl space-y-6">
@@ -46,12 +50,7 @@ export default async function TicketDetailPage({ params, searchParams }: { param
   }
   const t = tRes.data;
   if (!t) notFound();
-
-  const [deptRes, statusRes, clientRes] = await Promise.all([
-    attempt(() => departments()),
-    attempt(() => supportStatuses()),
-    t.userid ? attempt(() => getClientDetails(t.userid)) : Promise.resolve({ data: null, error: "" }),
-  ]);
+  const clientRes = t.userid ? await attempt(() => getClientDetails(t.userid)) : { data: null, error: "" };
   const depts = deptRes.data ?? [];
   const deptName = depts.find((d) => d.id === t.deptid)?.name ?? t.deptname ?? (t.deptid ? `Department ${t.deptid}` : "—");
   const statuses = [...new Set([t.status, ...(statusRes.data?.length ? statusRes.data.map((x) => x.title) : FALLBACK_STATUSES)].filter(Boolean))];

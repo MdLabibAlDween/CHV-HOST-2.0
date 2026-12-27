@@ -33,14 +33,67 @@ export function adminCredentialSource(): "admin" | "storefront" | "none" {
   return whmcsConfigured() ? "storefront" : "none";
 }
 
+/**
+ * WHMCS actions that only read data. Their answers are cached for a few seconds in
+ * memory so moving between admin pages does not re-fetch everything from WHMCS.
+ * Every admin write clears the whole cache (clearAdminCache) so changes show at once.
+ */
+const READ_ACTIONS = new Set([
+  "GetProducts",
+  "GetCurrencies",
+  "GetPaymentMethods",
+  "GetClientGroups",
+  "GetClients",
+  "GetClientsDetails",
+  "GetCredits",
+  "GetOrders",
+  "GetOrderStatuses",
+  "GetInvoices",
+  "GetInvoice",
+  "GetTransactions",
+  "GetClientsProducts",
+  "GetClientsDomains",
+  "GetTickets",
+  "GetTicket",
+  "GetSupportDepartments",
+  "GetSupportStatuses",
+  "GetPromotions",
+  "GetStats",
+  "GetActivityLog",
+  "GetServers",
+  "GetHealthStatus",
+  "GetAutomationLog",
+  "WhmcsDetails",
+  "GetAdminDetails",
+  "GetStaffOnline",
+  "DomainGetNameservers",
+  "DomainGetLockingStatus",
+  "DomainGetWhoisInfo",
+]);
+const READ_TTL_MS = 20_000;
+const readCache = new Map<string, { at: number; value: unknown }>();
+
+/** Drop every cached WHMCS read; call after an admin change so lists refresh immediately. */
+export function clearAdminCache() {
+  readCache.clear();
+}
+
 /** WHMCS call using the admin credential when configured. */
 export async function awhmcs<T = Record<string, unknown>>(
   action: string,
   params: Params = {},
   opts: { timeoutMs?: number; revalidate?: number; tags?: string[] } = {},
 ): Promise<T & { result: string }> {
+  const cacheable = READ_ACTIONS.has(action);
+  const key = cacheable ? `${action}|${JSON.stringify(params)}` : "";
+  if (cacheable) {
+    const hit = readCache.get(key);
+    if (hit && Date.now() - hit.at < READ_TTL_MS) return hit.value as T & { result: string };
+  }
   const creds = adminCreds();
-  return whmcs<T>(action, params, { ...opts, ...(creds ?? {}) });
+  const value = await whmcs<T>(action, params, { ...opts, ...(creds ?? {}) });
+  if (cacheable) readCache.set(key, { at: Date.now(), value });
+  return value;
 }
 
 /** Plain-language message for a failed WHMCS call. */

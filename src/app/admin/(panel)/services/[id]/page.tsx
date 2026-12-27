@@ -22,7 +22,12 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
   if (!Number.isInteger(id) || id <= 0) notFound();
   const back = `/admin/services/${id}`;
 
-  const svcRes = await attempt(() => getService(id));
+  const [svcRes, prodRes, pmRes, curRes] = await Promise.all([
+    attempt(() => getService(id)),
+    attempt(() => getAdminProducts()),
+    attempt(() => adminPaymentMethods()),
+    attempt(() => adminCurrencies()),
+  ]);
   if (svcRes.error) {
     return (
       <div className="max-w-4xl space-y-6">
@@ -35,13 +40,7 @@ export default async function ServiceDetailPage({ params, searchParams }: { para
   }
   const sv = svcRes.data;
   if (!sv) notFound();
-
-  const [clientRes, prodRes, pmRes, curRes] = await Promise.all([
-    attempt(() => getClientDetails(sv.clientid)),
-    attempt(() => getAdminProducts()),
-    attempt(() => adminPaymentMethods()),
-    attempt(() => adminCurrencies()),
-  ]);
+  const clientRes = await attempt(() => getClientDetails(sv.clientid));
   const client = clientRes.data;
   const products = prodRes.data ?? [];
   const methods = pmRes.data ?? [];

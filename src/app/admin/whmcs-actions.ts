@@ -10,6 +10,7 @@ import {
   awhmcs,
   adminApiError,
   addDays,
+  clearAdminCache,
   dhakaDate,
   dhakaNow,
   getClientDetails,
@@ -73,6 +74,8 @@ async function run(
       msg = r.message;
       if (r.to) to = safeBack(r.to, fallback);
     }
+    // WHMCS changed: drop cached reads so the redirected page shows fresh data
+    clearAdminCache();
     revalidatePath("/admin", "layout");
   } catch (e) {
     key = "err";

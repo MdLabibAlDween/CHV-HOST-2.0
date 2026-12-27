@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import {
@@ -24,6 +25,38 @@ const dhaka = (v: string) => {
   if (Number.isNaN(d.getTime())) return v;
   return d.toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" });
 };
+
+/** Permission probes are slow (dozens of WHMCS calls on first load); they stream in below the stats. */
+async function AdminPermissions({ source }: { source: string }) {
+  const permsRes = await attempt(() => missingAdminPermissions());
+  if (permsRes.error) return <ErrorNotice error={permsRes.error} />;
+  const missingGroups = groupMissingPermissions(permsRes.data ?? []);
+  if (!missingGroups.length) return <Notice tone="good">All WHMCS API actions used by the admin pages are allowed for this credential.</Notice>;
+  return (
+    <Card
+      title="WHMCS API permissions to enable"
+      sub={`The API role behind this site's credential is missing some actions the admin pages use. In WHMCS open System Settings → API Roles and tick these for the role used by ${source === "admin" ? "WHMCS_ADMIN_*" : "this site's credential"}.`}
+    >
+      <div className="space-y-3">
+        {missingGroups.map((g) => (
+          <div key={g.group}>
+            <p className="text-xs font-semibold tracking-wide text-ink-dim uppercase">{g.group}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {g.actions.map((a) => (
+                <span key={a} className="rounded-lg border border-warn/40 bg-warn/10 px-2 py-0.5 font-mono text-xs text-warn">
+                  {a}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 text-xs text-ink-dim">
+        Customer-facing pages keep working with their existing permissions. A missing permission only disables the matching admin action above.
+      </p>
+    </Card>
+  );
+}
 
 const STAT_LABELS: [string, string][] = [
   ["income_today", "Income today"],
@@ -60,17 +93,15 @@ export default async function WhmcsOverview({ searchParams }: { searchParams: Pr
     );
   }
 
-  const [statsRes, pendingRes, unpaidRes, ticketsRes, activityRes, permsRes] = await Promise.all([
+  const [statsRes, pendingRes, unpaidRes, ticketsRes, activityRes] = await Promise.all([
     attempt(() => getStats()),
     attempt(() => listOrders({ status: "Pending", perPage: 6 })),
     attempt(() => listInvoices({ status: "Unpaid", perPage: 6 })),
     attempt(() => listTickets({ status: "All Active Tickets", perPage: 6 })),
     attempt(() => getActivity({ perPage: 8 })),
-    attempt(() => missingAdminPermissions()),
   ]);
   const stats = statsRes.data;
   const source = adminCredentialSource();
-  const missingGroups = groupMissingPermissions(permsRes.data ?? []);
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -120,34 +151,15 @@ export default async function WhmcsOverview({ searchParams }: { searchParams: Pr
         </div>
       </Card>
 
-      {missingGroups.length ? (
-        <Card
-          title="WHMCS API permissions to enable"
-          sub={`The API role behind this site's credential is missing some actions the admin pages use. In WHMCS open System Settings → API Roles and tick these for the role used by ${source === "admin" ? "WHMCS_ADMIN_*" : "this site's credential"}.`}
-        >
-          <div className="space-y-3">
-            {missingGroups.map((g) => (
-              <div key={g.group}>
-                <p className="text-xs font-semibold tracking-wide text-ink-dim uppercase">{g.group}</p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {g.actions.map((a) => (
-                    <span key={a} className="rounded-lg border border-warn/40 bg-warn/10 px-2 py-0.5 font-mono text-xs text-warn">
-                      {a}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-xs text-ink-dim">
-            Customer-facing pages keep working with their existing permissions. A missing permission only disables the matching admin action above.
-          </p>
-        </Card>
-      ) : permsRes.error ? (
-        <ErrorNotice error={permsRes.error} />
-      ) : (
-        <Notice tone="good">All WHMCS API actions used by the admin pages are allowed for this credential.</Notice>
-      )}
+      <Suspense
+        fallback={
+          <Card title="WHMCS API permissions">
+            <p className="text-sm text-ink-dim">Checking WHMCS API permissions…</p>
+          </Card>
+        }
+      >
+        <AdminPermissions source={source} />
+      </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Pending orders" sub="Waiting for acceptance or payment">

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import {
@@ -27,6 +28,29 @@ function Value({ v }: { v: unknown }) {
   return <pre className="max-h-64 overflow-auto rounded-lg bg-page/60 p-2 font-mono text-xs whitespace-pre-wrap">{text.slice(0, 3000)}</pre>;
 }
 
+/** Probe results stream in after the rest of the system page (dozens of WHMCS calls on first load). */
+async function AdminPermissionsCard() {
+  const permsRes = await attempt(() => missingAdminPermissions());
+  if (permsRes.error) return <ErrorNotice error={permsRes.error} />;
+  const missingGroups = groupMissingPermissions(permsRes.data ?? []);
+  if (!missingGroups.length) return <Notice tone="good">All WHMCS API actions used by the admin pages are allowed.</Notice>;
+  return (
+    <div className="space-y-3">
+      <Notice tone="warn">{missingGroups.reduce((n, g) => n + g.actions.length, 0)} action(s) still need to be ticked in WHMCS → System Settings → API Roles.</Notice>
+      {missingGroups.map((g) => (
+        <div key={g.group}>
+          <p className="text-xs font-semibold tracking-wide text-ink-dim uppercase">{g.group}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {g.actions.map((a) => (
+              <span key={a} className="rounded-lg border border-warn/40 bg-warn/10 px-2 py-0.5 font-mono text-xs text-warn">{a}</span>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default async function SystemAdmin({ searchParams }: { searchParams: Promise<SP> }) {
   await requireAdmin();
   const sp = await searchParams;
@@ -42,7 +66,7 @@ export default async function SystemAdmin({ searchParams }: { searchParams: Prom
     );
   }
 
-  const [healthRes, serversRes, versionRes, adminRes, staffRes, autoRes, activityRes, permsRes] = await Promise.all([
+  const [healthRes, serversRes, versionRes, adminRes, staffRes, autoRes, activityRes] = await Promise.all([
     attempt(() => getHealthStatus()),
     attempt(() => getServers(true)),
     attempt(() => getWhmcsVersion()),
@@ -50,10 +74,8 @@ export default async function SystemAdmin({ searchParams }: { searchParams: Prom
     attempt(() => getStaffOnline()),
     attempt(() => getAutomationLog()),
     attempt(() => getActivity({ description: q || undefined, page, perPage: 30 })),
-    attempt(() => missingAdminPermissions()),
   ]);
   const source = adminCredentialSource();
-  const missingGroups = groupMissingPermissions(permsRes.data ?? []);
   const health = healthRes.data ?? {};
   const servers = serversRes.data ?? [];
   const staff = staffRes.data ?? [];
@@ -80,23 +102,9 @@ export default async function SystemAdmin({ searchParams }: { searchParams: Prom
         </Card>
 
         <Card title="Admin API permissions" sub="Each action is tested with a harmless request (non-existent IDs). Cached for 10 minutes.">
-          {permsRes.error ? <ErrorNotice error={permsRes.error} /> : missingGroups.length === 0 ? (
-            <Notice tone="good">All WHMCS API actions used by the admin pages are allowed.</Notice>
-          ) : (
-            <div className="space-y-3">
-              <Notice tone="warn">{missingGroups.reduce((n, g) => n + g.actions.length, 0)} action(s) still need to be ticked in WHMCS → System Settings → API Roles.</Notice>
-              {missingGroups.map((g) => (
-                <div key={g.group}>
-                  <p className="text-xs font-semibold tracking-wide text-ink-dim uppercase">{g.group}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {g.actions.map((a) => (
-                      <span key={a} className="rounded-lg border border-warn/40 bg-warn/10 px-2 py-0.5 font-mono text-xs text-warn">{a}</span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <Suspense fallback={<p className="text-sm text-ink-dim">Checking WHMCS API permissions…</p>}>
+            <AdminPermissionsCard />
+          </Suspense>
         </Card>
       </div>
 

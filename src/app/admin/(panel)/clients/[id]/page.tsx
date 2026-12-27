@@ -38,7 +38,19 @@ export default async function ClientDetailPage({ params, searchParams }: { param
   if (!Number.isInteger(id) || id <= 0) notFound();
 
   const back = `/admin/clients/${id}`;
-  const clientRes = await attempt(() => getClientDetails(id));
+  // every fetch only needs the client id, so run them all at once (faster first load)
+  const [clientRes, svcRes, domRes, invRes, ordRes, tikRes, credRes, curRes, grpRes, pmRes] = await Promise.all([
+    attempt(() => getClientDetails(id)),
+    attempt(() => listServices({ clientId: id, perPage: 50 })),
+    attempt(() => listDomains({ clientId: id, perPage: 50 })),
+    attempt(() => listInvoices({ userId: id, perPage: 15 })),
+    attempt(() => listOrders({ userId: id, perPage: 15 })),
+    attempt(() => listTickets({ clientId: id, perPage: 15 })),
+    attempt(() => getCredits(id)),
+    attempt(() => adminCurrencies()),
+    attempt(() => clientGroups()),
+    attempt(() => adminPaymentMethods()),
+  ]);
   if (clientRes.error) {
     return (
       <div className="max-w-4xl space-y-6">
@@ -51,18 +63,6 @@ export default async function ClientDetailPage({ params, searchParams }: { param
   }
   if (!clientRes.data) notFound();
   const c = clientRes.data;
-
-  const [svcRes, domRes, invRes, ordRes, tikRes, credRes, curRes, grpRes, pmRes] = await Promise.all([
-    attempt(() => listServices({ clientId: id, perPage: 50 })),
-    attempt(() => listDomains({ clientId: id, perPage: 50 })),
-    attempt(() => listInvoices({ userId: id, perPage: 15 })),
-    attempt(() => listOrders({ userId: id, perPage: 15 })),
-    attempt(() => listTickets({ clientId: id, perPage: 15 })),
-    attempt(() => getCredits(id)),
-    attempt(() => adminCurrencies()),
-    attempt(() => clientGroups()),
-    attempt(() => adminPaymentMethods()),
-  ]);
   const currencies = curRes.data ?? [];
   const prefix = currencies.find((x) => x.code === c.currencyCode || x.id === c.currencyId)?.prefix ?? "";
   const groups = grpRes.data ?? [];

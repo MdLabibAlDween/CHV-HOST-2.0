@@ -27,7 +27,12 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
   if (!Number.isInteger(id) || id <= 0) notFound();
   const back = `/admin/invoices/${id}`;
 
-  const invRes = await attempt(() => getInvoice(id));
+  const [invRes, txRes, pmRes, curRes] = await Promise.all([
+    attempt(() => getInvoice(id)),
+    attempt(() => getTransactions({ invoiceId: id })),
+    attempt(() => adminPaymentMethods()),
+    attempt(() => adminCurrencies()),
+  ]);
   if (invRes.error) {
     return (
       <div className="max-w-4xl space-y-6">
@@ -41,12 +46,9 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
   const inv = invRes.data;
   if (!inv) notFound();
 
-  const [clientRes, txRes, credRes, pmRes, curRes] = await Promise.all([
+  const [clientRes, credRes] = await Promise.all([
     attempt(() => getClientDetails(inv.userid)),
-    attempt(() => getTransactions({ invoiceId: id })),
     attempt(() => getCredits(inv.userid)),
-    attempt(() => adminPaymentMethods()),
-    attempt(() => adminCurrencies()),
   ]);
   const client = clientRes.data;
   const txs = txRes.data ?? [];

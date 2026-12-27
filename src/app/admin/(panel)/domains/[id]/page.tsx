@@ -56,7 +56,16 @@ export default async function DomainDetailPage({ params, searchParams }: { param
   if (!Number.isInteger(id) || id <= 0) notFound();
   const back = `/admin/domains/${id}`;
 
-  const domRes = await attempt(() => getDomain(id));
+  // everything except the client lookup only needs the domain id: start it all together
+  const [domRes, curRes, pmRes, nsRes, lockRes, whoisRes, cookieStore] = await Promise.all([
+    attempt(() => getDomain(id)),
+    attempt(() => adminCurrencies()),
+    attempt(() => adminPaymentMethods()),
+    attempt(() => domainNameservers(id)),
+    attempt(() => domainLockStatus(id)),
+    attempt(() => domainWhois(id)),
+    cookies(),
+  ]);
   if (domRes.error) {
     return (
       <div className="max-w-4xl space-y-6">
@@ -69,16 +78,7 @@ export default async function DomainDetailPage({ params, searchParams }: { param
   }
   const dm = domRes.data;
   if (!dm) notFound();
-
-  const [clientRes, curRes, pmRes, nsRes, lockRes, whoisRes, cookieStore] = await Promise.all([
-    attempt(() => getClientDetails(dm.userid)),
-    attempt(() => adminCurrencies()),
-    attempt(() => adminPaymentMethods()),
-    attempt(() => domainNameservers(id)),
-    attempt(() => domainLockStatus(id)),
-    attempt(() => domainWhois(id)),
-    cookies(),
-  ]);
+  const clientRes = await attempt(() => getClientDetails(dm.userid));
   const client = clientRes.data;
   const currencies = curRes.data ?? [];
   const methods = pmRes.data ?? [];

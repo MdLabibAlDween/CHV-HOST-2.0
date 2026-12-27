@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getRawCatalog } from "@/lib/catalog";
-import { getContent, getLeads } from "@/lib/content";
+import { getLeads } from "@/lib/content";
 import { missingWhmcsPermissions, WHMCS_URL, whmcsConfigured } from "@/lib/whmcs";
 import { zinipayConfigured } from "@/lib/zinipay";
 import { epsConfigured } from "@/lib/eps";
@@ -15,11 +16,42 @@ import { Card, Notice, PageHead, Status } from "../ui";
 
 const dhaka = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" });
 
+/** Slow WHMCS permission probes stream in after the rest of the dashboard. */
+async function WhmcsPermissions() {
+  if (!whmcsConfigured()) return null;
+  const missing = await missingWhmcsPermissions();
+  if (!missing.length) return <p className="mt-3 text-xs text-good">All API actions the site needs are allowed.</p>;
+  return (
+    <div className="mt-4">
+      <Notice tone="bad">
+        The WHMCS API role does not allow: <span className="font-mono">{missing.join(", ")}</span>. In WHMCS open System Settings, API Roles, edit the role used by this site and tick these actions. Until then the matching customer features show a friendly &quot;being set up&quot; message.
+      </Notice>
+    </div>
+  );
+}
+
+/** Virtualizor test call streams in after the rest of the dashboard. */
+async function VpsStatus() {
+  const vz = await virtualizorCheck();
+  return (
+    <>
+      <Status ok={vz.ok} label={vz.ok ? "API connected (test call worked)" : virtualizorConfigured() ? "API not working" : "API key not set"} />
+      {!vz.ok && virtualizorConfigured() ? (
+        <div className="mt-4">
+          <Notice tone="bad">
+            Virtualizor answered: <span className="font-mono">{vz.error}</span>. Check VIRTUALIZOR_URL (admin port 4085), that the key and pass are from the same API pair, that this server&apos;s IP is allowed in Virtualizor&apos;s API settings, and VIRTUALIZOR_INSECURE_TLS=true if the panel uses a self-signed certificate.
+          </Notice>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export default async function Dashboard() {
   // the layout's check runs in parallel with this page, so check here before loading any data
   await requireAdmin();
-  const [catalog, leads, payments, missing] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200), missingWhmcsPermissions()]);
-  const [vz, errors, content, epsOn] = await Promise.all([virtualizorCheck(), recentErrors(15), getContent(), epsConfigured()]);
+  const [catalog, leads, payments] = await Promise.all([getRawCatalog(), getLeads(), listPayments(200)]);
+  const [errors, epsOn] = await Promise.all([recentErrors(15), epsConfigured()]);
   const live = catalog.source === "whmcs";
   const week = Date.now() - 7 * 864e5;
   const newLeads = leads.filter((l) => Date.parse(l.at) > week).length;
@@ -63,15 +95,9 @@ export default async function Dashboard() {
           </div>
           {live ? <p className="mt-3 text-xs text-ink-dim">Last sync {dhaka(catalog.fetchedAt)} (Dhaka). Prices refresh every minute.</p> : null}
           {catalog.error ? <div className="mt-4"><Notice tone="bad">Last sync failed: {catalog.error}</Notice></div> : null}
-          {missing.length ? (
-            <div className="mt-4">
-              <Notice tone="bad">
-                The WHMCS API role does not allow: <span className="font-mono">{missing.join(", ")}</span>. In WHMCS open System Settings, API Roles, edit the role used by this site and tick these actions. Until then the matching customer features show a friendly &quot;being set up&quot; message.
-              </Notice>
-            </div>
-          ) : whmcsConfigured() ? (
-            <p className="mt-3 text-xs text-good">All API actions the site needs are allowed.</p>
-          ) : null}
+          <Suspense fallback={<p className="mt-3 text-xs text-ink-dim">Checking WHMCS API permissions…</p>}>
+            <WhmcsPermissions />
+          </Suspense>
           {!whmcsConfigured() ? (
             <div className="mt-4">
               <Notice tone="warn">
@@ -153,14 +179,9 @@ export default async function Dashboard() {
       </Card>
 
       <Card title="VPS control (Virtualizor)" sub={virtualizorPanelUrl() ?? "Not set up"}>
-        <Status ok={vz.ok} label={vz.ok ? "API connected (test call worked)" : virtualizorConfigured() ? "API not working" : "API key not set"} />
-        {!vz.ok && virtualizorConfigured() ? (
-          <div className="mt-4">
-            <Notice tone="bad">
-              Virtualizor answered: <span className="font-mono">{vz.error}</span>. Check VIRTUALIZOR_URL (admin port 4085), that the key and pass are from the same API pair, that this server&apos;s IP is allowed in Virtualizor&apos;s API settings, and VIRTUALIZOR_INSECURE_TLS=true if the panel uses a self-signed certificate.
-            </Notice>
-          </div>
-        ) : null}
+        <Suspense fallback={<p className="text-xs text-ink-dim">Checking Virtualizor…</p>}>
+          <VpsStatus />
+        </Suspense>
         <p className="mt-3 text-sm text-ink-dim">
           Customers can start, stop, restart and power off their own VPS from their account, and open the Virtualizor control panel. The VPS is matched through the &quot;vpsid&quot; custom field the WHMCS Virtualizor module fills in.
         </p>

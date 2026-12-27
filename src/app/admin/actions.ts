@@ -8,6 +8,7 @@ import { deleteLead, FAQ_CATEGORIES, getContent, saveContent, type SiteContent }
 import { SERVICES, type ServiceOverride } from "@/lib/services";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { clearErrors } from "@/lib/error-log";
+import { clearAdminCache } from "@/lib/admin-whmcs";
 
 export async function loginAction(_prev: string | null, form: FormData): Promise<string | null> {
   const ip = clientIp(await headers());
@@ -27,6 +28,7 @@ export async function logoutAction() {
 export async function syncNowAction() {
   await requireAdmin();
   revalidateTag("catalog");
+  clearAdminCache();
   revalidatePath("/", "layout");
 }
 

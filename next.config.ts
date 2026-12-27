@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
   // Lets a production build live beside the dev server's .next folder (e.g. NEXT_DIST_DIR=.next-prod).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  experimental: {
+    // Reuse the client-side router cache for dynamic pages briefly, so going back to a
+    // recently opened admin section is instant. Server actions call revalidatePath("/admin", "layout")
+    // which clears this cache, so edits still show immediately.
+    staleTimes: { dynamic: 15 },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
