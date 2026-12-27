@@ -147,9 +147,9 @@ export default async function InvoicePage({
                 <img
                   src="/payments/pay-with-eps.png"
                   width={1600}
-                  height={286}
-                  alt="Pay with Visa, Mastercard, American Express, DBBL Nexus, UnionPay, Rocket, OK Wallet, Tap, Meghna Pay, Islami Bank M Cash, Upay, CellFin — Verified by EPS"
-                  className="h-auto w-full max-w-xl rounded-xl bg-white"
+                  height={275}
+                  alt="Pay with EPS (Easy Payment System): Visa, Mastercard, American Express, Nagad, Rocket and others"
+                  className="h-auto w-full max-w-xl rounded-xl"
                 />
                 <p className="text-center text-xs text-ink-dim">
                   {b.kind === "demo" && !zpReady
