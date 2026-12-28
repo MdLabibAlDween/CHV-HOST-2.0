@@ -2,17 +2,23 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin-auth";
 import { zinipayConfigured } from "@/lib/zinipay";
 import { epsConfigured } from "@/lib/eps";
-import { readEpsSettingsFile, resolveEpsSettings } from "@/lib/gateway-settings";
+import { readEpsSettingsFile, resolveEpsSettings, resolveGatewayFees } from "@/lib/gateway-settings";
 import { Card, Notice, PageHead, Status, field } from "../../ui";
 import { Flash, one, type SP } from "../../whmcs-ui";
-import { saveEpsSettingsAction, testEpsGatewayAction } from "../../gateway-actions";
+import { saveEpsSettingsAction, saveGatewayFeesAction, testEpsGatewayAction } from "../../gateway-actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function GatewaysAdmin({ searchParams }: { searchParams: Promise<SP> }) {
   await requireAdmin();
   const sp = await searchParams;
-  const [zp, epsOn, resolved, saved] = await Promise.all([Promise.resolve(zinipayConfigured()), epsConfigured(), resolveEpsSettings(), readEpsSettingsFile()]);
+  const [zp, epsOn, resolved, saved, fees] = await Promise.all([
+    Promise.resolve(zinipayConfigured()),
+    epsConfigured(),
+    resolveEpsSettings(),
+    readEpsSettingsFile(),
+    resolveGatewayFees(),
+  ]);
   const s = resolved.settings;
   const sourceLabel = resolved.source === "admin" ? "saved on this page" : resolved.source === "env" ? "EPS_* environment variables (server)" : "not configured";
   const hasSecret = Boolean(s.password || saved?.password);
@@ -93,6 +99,58 @@ export default async function GatewaysAdmin({ searchParams }: { searchParams: Pr
               Find these in WHMCS → System Settings → Payment Gateways → EPS Payment Gateway. Current source: <span className="font-medium text-ink">{sourceLabel}</span>.
             </p>
             <button className="btn btn-primary !px-6 !py-2.5 text-sm">Save EPS settings</button>
+          </div>
+        </form>
+      </Card>
+
+      <Card
+        title="Gateway fees"
+        sub="Mirrors WHMCS → Addons → Gateway Fees. Checkout uses these rules for live fee estimates; invoice totals and the fee line always come from WHMCS itself."
+      >
+        <form action={saveGatewayFeesAction} className="space-y-5">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {(
+              [
+                ["eps", "EPS", fees.eps],
+                ["zinipay", "ZiniPay (bKash)", fees.zinipay],
+              ] as const
+            ).map(([key, label, rule]) => (
+              <div key={key} className="rounded-xl border border-white/10 bg-surface-2 p-4">
+                <label className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <input type="checkbox" name={`${key}_enabled`} defaultChecked={rule.enabled} className="h-4 w-4 accent-[var(--brand-primary)]" />
+                  Enable {label} fee
+                </label>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <label className="block text-xs">
+                    <span className="mb-1 block text-ink-dim">Fixed fee (invoice currency)</span>
+                    <input name={`${key}_fixed`} type="number" step="0.01" defaultValue={rule.fixed} className={field} />
+                  </label>
+                  <label className="block text-xs">
+                    <span className="mb-1 block text-ink-dim">Percentage (%)</span>
+                    <input name={`${key}_percent`} type="number" step="0.0001" defaultValue={rule.percent} className={field} />
+                  </label>
+                  <label className="block text-xs">
+                    <span className="mb-1 block text-ink-dim">Min. amount (0 = always)</span>
+                    <input name={`${key}_minAmount`} type="number" min="0" step="0.01" defaultValue={rule.minAmount} className={field} />
+                  </label>
+                  <label className="block text-xs">
+                    <span className="mb-1 block text-ink-dim">Max. fee (0 = no cap)</span>
+                    <input name={`${key}_maxFee`} type="number" min="0" step="0.01" defaultValue={rule.maxFee} className={field} />
+                  </label>
+                </div>
+                <p className="mt-3 text-xs text-ink-dim">
+                  {rule.enabled
+                    ? `Currently ${rule.percent}%${rule.fixed ? ` + ${rule.fixed}` : ""} on invoices paid through ${label}.`
+                    : `${label} currently adds no gateway fee.`}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-ink-dim">
+              Live WHMCS addon: EPS is enabled at 3% and ZiniPay is off. If you change the fee in WHMCS, update it here too; the invoice itself is always recalculated by the WHMCS addon.
+            </p>
+            <button className="btn btn-primary !px-6 !py-2.5 text-sm">Save gateway fees</button>
           </div>
         </form>
       </Card>

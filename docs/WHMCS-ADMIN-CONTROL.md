@@ -30,8 +30,9 @@ to WHMCS (billing.chvhost.com), so both places always show the same data.
 | `/admin/system` | WHMCS connection, version, API admin, health status, servers, automation cron log, staff online, full activity log, and the permission check. |
 
 Existing pages stay as they were: website content (`/admin/content/*`), plan
-visibility (`/admin/plans`), ZiniPay ledger (`/admin/payments`) and leads
-(`/admin/leads`).
+visibility (`/admin/plans`), ZiniPay ledger (`/admin/payments`), payment gateway
+settings including EPS credentials and the mirrored **Gateway fees** rules
+(`/admin/gateways`) and leads (`/admin/leads`).
 
 ## Enable it in WHMCS (one-time)
 

@@ -4,6 +4,8 @@ import path from "node:path";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { seedCatalog } from "../seed-catalog";
 import { CYCLE_LABEL, type Cycle } from "../types";
+import { calcGatewayFee, gatewayFeeBase, isGatewayFeeItem, topUpCreditAmount } from "../gateway-fees";
+import { resolveGatewayFees } from "../gateway-settings";
 import {
   BackendError,
   CREDIT_TOPUP_PREFIX,
@@ -205,12 +207,42 @@ export const demoBackend: Backend = {
     return rest;
   },
 
+  async setInvoiceGateway(clientId, invoiceId, gateway) {
+    const store = await load();
+    const inv = store.invoices.find((i) => i.id === invoiceId && i.clientId === clientId);
+    if (!inv) return null;
+    if (inv.status === "Unpaid") {
+      inv.paymentMethod = gateway;
+      const rules = await resolveGatewayFees();
+      const rule = gateway === "eps" ? rules.eps : gateway === "zinipay" ? rules.zinipay : undefined;
+      const base = gatewayFeeBase(inv.items);
+      const fee = calcGatewayFee(rule, base);
+      inv.items = inv.items.filter((it) => !isGatewayFeeItem(it));
+      if (fee !== 0 && base > 0 && rule) {
+        const percent = rule.percent ? `${Number(rule.percent.toFixed(4))}%` : "";
+        const fixed = rule.fixed ? rule.fixed.toFixed(2) : "";
+        const breakdown = [fixed, percent].filter(Boolean).join(" + ");
+        const name = gateway === "eps" ? "EPS" : "ZiniPay (bKash)";
+        inv.items.push({ description: `${name} Gateway Fee${breakdown ? ` (${breakdown})` : ""}`, amount: fee, type: "Fee" });
+      }
+      const subtotal = Math.round(inv.items.reduce((a, it) => a + it.amount, 0) * 100) / 100;
+      inv.subtotal = subtotal;
+      inv.total = Math.max(0, Math.round((subtotal - inv.credit) * 100) / 100);
+      inv.balance = inv.total;
+      await save(store);
+    }
+    const { clientId: _c, ...rest } = inv;
+    void _c;
+    return rest;
+  },
+
   async invoiceForPayment(invoiceId) {
     const store = await load();
     const inv = store.invoices.find((i) => i.id === invoiceId);
     if (!inv) return null;
     const c = store.clients.find((x) => x.id === inv.clientId);
-    const creditTopUp = inv.items.length > 0 && inv.items.every((it) => it.description.startsWith(CREDIT_TOPUP_PREFIX));
+    const creditAmount = topUpCreditAmount(inv.items);
+    const creditTopUp = creditAmount !== null && creditAmount > 0;
     return {
       id: inv.id,
       clientId: inv.clientId,
@@ -220,6 +252,7 @@ export const demoBackend: Backend = {
       name: c ? `${c.firstname} ${c.lastname}`.trim() : "",
       email: c?.email ?? "",
       creditTopUp: creditTopUp || undefined,
+      creditAmount: creditTopUp ? creditAmount : undefined,
       phone: c?.phonenumber ?? "",
       address1: c?.address1 ?? "",
       city: c?.city ?? "",

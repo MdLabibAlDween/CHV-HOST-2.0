@@ -105,6 +105,7 @@ const PROBES: [string, Record<string, Param>][] = [
   ["AddOrder", { clientid: 0 }],
   ["GetInvoices", { userid: 0, limitnum: 1 }],
   ["GetInvoice", { invoiceid: 0 }],
+  ["UpdateInvoice", { invoiceid: 0 }],
   ["AddInvoicePayment", { invoiceid: 0 }],
   ["GetClientsProducts", { clientid: 0, limitnum: 1 }],
   ["UpdateClientProduct", { serviceid: 0 }],

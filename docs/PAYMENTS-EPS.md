@@ -18,6 +18,36 @@ service or adds account credit as usual.
   unknown WHMCS gateways are hidden.
 - The chosen module (`zinipay` or `eps`) is stored on the new invoice through
   `AddOrder`, then the customer lands on `/account/invoices/{id}` on chvhost.com.
+- The checkout order summary shows the payment fee live as the method changes
+  (EPS = 3%, ZiniPay = no fee) and updates the **Due today** total and **Place
+  order** button. The WHMCS Gateway Fees addon adds the same fee line to the
+  created invoice.
+
+## Gateway fees (WHMCS Gateway Fees addon)
+
+WHMCS uses the **Gateway Fees** addon (Addons → Gateway Fees): EPS is enabled at
+**3%**, ZiniPay is off. The addon inserts an invoice line (`EPS Gateway Fee
+(3%)`, type `Fee`) and recalculates the total/subtotal on invoice creation and
+when the payment gateway changes in WHMCS.
+
+On chvhost.com:
+
+- `/admin/gateways` has a **Gateway fees** form mirroring the addon rules
+  (enabled, fixed, percentage, minimum, cap), stored in
+  `data/gateway-settings.json`. Checkout estimates use these rules; keep them
+  equal to WHMCS if the addon is changed. Invoice totals always come from WHMCS.
+- On `/account/invoices/{id}` changing the **Payment method** dropdown calls the
+  `setInvoiceGatewayAction` server action. It updates the invoice's gateway in
+  WHMCS and forces the Gateway Fees addon to re-run (WHMCS's `UpdateInvoice` API
+  does not fire `InvoiceChangeGateway`, so the invoice is briefly moved through
+  Draft → publish, which runs `InvoiceCreation`; the original invoice date is
+  restored and no email is sent). The refreshed WHMCS invoice (items, subtotal,
+  total, balance) is returned and the invoice page updates live.
+- Starting a payment (`/pay` or `/eps`) also syncs the invoice gateway and
+  verifies the fee line exists before reading the balance, so the amount sent
+  to ZiniPay/EPS always equals the current WHMCS balance.
+- Add-funds top-up invoices with an EPS fee still credit only the top-up amount
+  (excluding the gateway fee) once paid.
 
 ## Paying an invoice (EPS)
 
@@ -25,8 +55,9 @@ service or adds account credit as usual.
    method** dropdown: **ZiniPay (bKash)** or **EPS — Cards, bank & mobile
    wallets**. The gateway chosen on the invoice (e.g. at checkout) comes first
    and is selected by default; only that gateway's single **Pay** button is
-   shown. Choosing EPS posts to `/account/invoices/{id}/eps` and calls
-   `startEpsPayment()`.
+   shown. Changing the dropdown recalculates the invoice live (ZiniPay removes
+   the EPS fee, EPS adds it) in both chvhost.com and WHMCS. Choosing EPS then
+   posts to `/account/invoices/{id}/eps` and calls `startEpsPayment()`.
 2. `src/lib/eps.ts` authenticates with EPS (`POST /v1/Auth/GetToken`, HMAC-SHA512
    `x-hash`), then calls `InitializeEPS` with the invoice amount in BDT, the
    customer's billing details and the return URL. Non-BDT invoices are converted

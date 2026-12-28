@@ -82,13 +82,20 @@ export interface InvoiceSummary {
   currencyPrefix: string;
 }
 
+export interface InvoiceItem {
+  description: string;
+  amount: number;
+  /** WHMCS line type; the Gateway Fees addon uses "Fee" */
+  type?: string;
+}
+
 export interface Invoice extends InvoiceSummary {
   subtotal: number;
   tax: number;
   credit: number;
   balance: number;
   paymentMethod: string;
-  items: { description: string; amount: number }[];
+  items: InvoiceItem[];
   notes?: string;
   datePaid?: string;
 }
@@ -104,8 +111,10 @@ export interface PayableInvoice {
   currencyCode: string;
   name: string;
   email: string;
-  /** true when every line item is an account credit top-up */
+  /** true when the chargeable line items are an account credit top-up (ignores gateway fee lines) */
   creditTopUp?: boolean;
+  /** the top-up amount to credit in the invoice currency (excludes any gateway fee) */
+  creditAmount?: number;
   /** billing details some gateways (EPS) need to start a payment */
   phone?: string;
   address1?: string;
@@ -360,6 +369,12 @@ export interface Backend {
   invoices(clientId: number): Promise<InvoiceSummary[]>;
   /** returns null when the invoice does not belong to this client */
   invoice(clientId: number, invoiceId: number): Promise<Invoice | null>;
+  /**
+   * Sets the invoice's payment method and re-applies the WHMCS Gateway Fees addon
+   * (updates the fee line + totals) when the invoice is unpaid. Returns the
+   * refreshed invoice; null when it does not belong to this client.
+   */
+  setInvoiceGateway(clientId: number, invoiceId: number, gateway: string): Promise<Invoice | null>;
   /** invoice facts needed to take a payment (no owner check: callers compare clientId) */
   invoiceForPayment(invoiceId: number): Promise<PayableInvoice | null>;
   /** records a verified gateway payment against the invoice (WHMCS AddInvoicePayment) */

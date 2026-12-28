@@ -5,24 +5,39 @@ import { money, priceCart, readCart } from "@/lib/cart";
 import { getCustomer } from "@/lib/session";
 import { backend } from "@/lib/backend";
 import { epsConfigured } from "@/lib/eps";
+import { calcGatewayFee, type GatewayFeeRule } from "@/lib/gateway-fees";
+import { resolveGatewayFees } from "@/lib/gateway-settings";
 import { LoginForm, RegisterForm } from "@/components/AuthForms";
-import { PlaceOrderForm } from "@/components/CartControls";
+import { CheckoutTotals, PaymentMethodProvider, PlaceOrderForm } from "@/components/CartControls";
 import { logoutAction } from "@/app/actions/customer";
 import { Steps } from "@/components/Steps";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
+function feeNote(name: string, rule: GatewayFeeRule): string {
+  if (!rule.enabled) return name;
+  const parts: string[] = [];
+  if (rule.percent) parts.push(`${Number(rule.percent.toFixed(4))}%`);
+  if (rule.fixed) parts.push(`${rule.fixed} fixed`);
+  return parts.length ? `${name} ${parts.join(" + ")}` : name;
+}
+
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
-  const [priced, customer, { mode }] = await Promise.all([readCart().then(priceCart), getCustomer(), searchParams]);
+  const [priced, customer, { mode }, feeRules] = await Promise.all([readCart().then(priceCart), getCustomer(), searchParams, resolveGatewayFees()]);
   if (!priced.lines.length) redirect("/cart");
   const { lines, currency, subtotal } = priced;
-  const total = `${money(subtotal, currency)}${priced.hasUnpriced ? " +" : ""}`;
   const b = backend();
   const allMethods = customer ? await b.paymentMethods() : [];
   // Only offer gateways this site can actually complete: ZiniPay, and EPS once its credentials are saved (admin/gateways or EPS_* env).
   const epsReady = customer && b.kind !== "demo" ? await epsConfigured() : false;
   const methods = b.kind === "demo" ? allMethods : allMethods.filter((m) => m.module === "zinipay" || (m.module === "eps" && epsReady));
+  const feeByGateway: Record<string, { amount: number; note: string }> = {};
+  for (const m of methods) {
+    const rule = m.module === "eps" ? feeRules.eps : m.module === "zinipay" ? feeRules.zinipay : undefined;
+    feeByGateway[m.module] = { amount: calcGatewayFee(rule, subtotal), note: rule ? feeNote(m.name, rule) : m.name };
+  }
+  const defaultModule = methods.some((m) => m.module === "zinipay") ? "zinipay" : methods[0]?.module ?? "";
 
   return (
     <div className="relative mx-auto max-w-6xl px-4 pt-12 sm:px-6 lg:pt-16">
@@ -35,6 +50,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         </p>
       ) : null}
 
+      <PaymentMethodProvider initial={defaultModule}>
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <section className="relative rounded-2xl border border-white/10 bg-surface shadow-[0_20px_50px_-30px_rgba(0,0,0,0.8)] p-6 sm:p-8">
           {customer ? (
@@ -51,7 +67,10 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
               {methods.length ? (
                 <PlaceOrderForm
                   methods={methods}
-                  total={total}
+                  subtotal={subtotal}
+                  currency={currency}
+                  hasUnpriced={priced.hasUnpriced}
+                  fees={feeByGateway}
                   servers={lines.flatMap((l) => (l.server ? [{ id: l.item.id, title: l.title, hostname: l.server.hostname }] : []))}
                   transfers={lines.flatMap((l) => (l.item.kind === "domain" && l.item.type === "transfer" ? [{ id: l.item.id, domain: l.item.domain }] : []))}
                 />
@@ -97,10 +116,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
             ))}
           </ul>
           {priced.cart.promo ? <p className="mt-4 text-xs text-ink-dim">Promo code: {priced.cart.promo}</p> : null}
-          <div className="mt-4 flex justify-between border-t border-line pt-4">
-            <span className="font-semibold text-heading">Due today</span>
-            <span className="font-mono text-lg font-bold text-heading">{total}</span>
-          </div>
+          <CheckoutTotals subtotal={subtotal} currency={currency} hasUnpriced={priced.hasUnpriced} fees={feeByGateway} />
           <ul className="mt-6 space-y-2.5 border-t border-white/10 pt-5 text-xs text-ink-dim">
             {["Free SSL on every website", "Support in Bangla and English, 24/7", "Pay with bKash (ZiniPay) or cards, bank & mobile wallets (EPS)", "Payments verified by ZiniPay and EPS"].map((t) => (
               <li key={t} className="flex items-start gap-2">
@@ -114,6 +130,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
           </ul>
         </aside>
       </div>
+      </PaymentMethodProvider>
     </div>
   );
 }

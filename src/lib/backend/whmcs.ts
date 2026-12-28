@@ -2,6 +2,8 @@ import "server-only";
 import { logError } from "../error-log";
 import { isPermissionError, isUnknownOutcome, whmcs, WhmcsError } from "../whmcs";
 import { getRawCatalog } from "../catalog";
+import { calcGatewayFee, gatewayFeeBase, gatewayFeeTotal, topUpCreditAmount } from "../gateway-fees";
+import { resolveGatewayFees } from "../gateway-settings";
 import {
   BackendError,
   CREDIT_TOPUP_PREFIX,
@@ -259,6 +261,57 @@ async function currencyPrefixFor(code: string): Promise<string> {
   return cat.currencies.find((c) => c.code === code)?.prefix ?? "";
 }
 
+async function rawInvoice(invoiceId: number): Promise<Record<string, unknown> | null> {
+  try {
+    return await whmcs<Record<string, unknown>>("GetInvoice", { invoiceid: invoiceId });
+  } catch {
+    return null;
+  }
+}
+
+/** Map a raw WHMCS GetInvoice response to the website's Invoice shape. */
+async function mapInvoice(invoiceId: number, r: Record<string, unknown>): Promise<Invoice> {
+  const clientId = num(r.userid);
+  const client = await clientRaw(clientId);
+  const currencyCode = s(client.currency_code) || "BDT";
+  return {
+    id: invoiceId,
+    date: s(r.date),
+    dueDate: s(r.duedate),
+    subtotal: num(r.subtotal),
+    tax: num(r.tax) + num(r.tax2),
+    credit: num(r.credit),
+    total: num(r.total),
+    balance: num(r.balance),
+    status: s(r.status),
+    paymentMethod: s(r.paymentmethod),
+    currencyPrefix: await currencyPrefixFor(currencyCode),
+    notes: s(r.notes),
+    datePaid: s(r.datepaid) && !s(r.datepaid).startsWith("0000-00-00") ? s(r.datepaid) : undefined,
+    items: list<Record<string, unknown>>(r.items, "item").map((it) => ({
+      description: s(it.description),
+      amount: num(it.amount),
+      type: s(it.type) || undefined,
+    })),
+  };
+}
+
+/** True when the invoice's gateway or addon fee line no longer matches the chosen gateway. */
+async function invoiceNeedsGatewaySync(raw: Record<string, unknown>, gateway: string): Promise<boolean> {
+  if (s(raw.paymentmethod) !== gateway) return true;
+  if (gateway !== "eps" && gateway !== "zinipay") return false;
+  const rules = await resolveGatewayFees();
+  const rule = gateway === "eps" ? rules.eps : rules.zinipay;
+  const items = list<Record<string, unknown>>(raw.items, "item").map((it) => ({
+    description: s(it.description),
+    amount: num(it.amount),
+    type: s(it.type),
+  }));
+  const expected = calcGatewayFee(rule, gatewayFeeBase(items));
+  const actual = gatewayFeeTotal(items);
+  return Math.abs(actual - expected) > 0.009;
+}
+
 export const whmcsBackend: Backend = {
   kind: "whmcs",
 
@@ -495,44 +548,50 @@ export const whmcsBackend: Backend = {
   },
 
   async invoice(clientId, invoiceId): Promise<Invoice | null> {
-    let r: Record<string, unknown>;
-    try {
-      r = await whmcs("GetInvoice", { invoiceid: invoiceId });
-    } catch {
-      return null;
+    const r = await rawInvoice(invoiceId);
+    if (!r || num(r.userid) !== clientId) return null;
+    return mapInvoice(invoiceId, r);
+  },
+
+  async setInvoiceGateway(clientId, invoiceId, gateway): Promise<Invoice | null> {
+    let raw = await rawInvoice(invoiceId);
+    if (!raw || num(raw.userid) !== clientId) return null;
+    if (s(raw.status) === "Unpaid" && num(raw.balance) > 0 && (await invoiceNeedsGatewaySync(raw, gateway))) {
+      const origDate = s(raw.date);
+      const origDue = s(raw.duedate);
+      // WHMCS's UpdateInvoice API does not fire InvoiceChangeGateway (only the
+      // WHMCS client area does). Sending the invoice through Draft + publish
+      // makes WHMCS run its InvoiceCreation hooks, where the Gateway Fees addon
+      // removes/rebuilds the gateway fee line and recalculates the invoice total.
+      // No email is sent: publish (not publishandsendemail) only runs the hooks.
+      await whmcs("UpdateInvoice", { invoiceid: invoiceId, status: "Draft", paymentmethod: gateway });
+      await whmcs("UpdateInvoice", { invoiceid: invoiceId, status: "Unpaid", publish: 1, paymentmethod: gateway });
+      const today = whmcsDate(0);
+      if (origDate && origDate !== today) {
+        await whmcs("UpdateInvoice", { invoiceid: invoiceId, date: origDate, duedate: origDue || undefined });
+      }
+      raw = await rawInvoice(invoiceId);
+      if (!raw) return null;
+    } else if (s(raw.status) === "Unpaid" && s(raw.paymentmethod) !== gateway) {
+      await whmcs("UpdateInvoice", { invoiceid: invoiceId, paymentmethod: gateway });
+      raw = await rawInvoice(invoiceId);
+      if (!raw) return null;
     }
-    if (num(r.userid) !== clientId) return null;
-    const client = await clientRaw(clientId);
-    const currencyCode = s(client.currency_code) || "BDT";
-    return {
-      id: invoiceId,
-      date: s(r.date),
-      dueDate: s(r.duedate),
-      subtotal: num(r.subtotal),
-      tax: num(r.tax) + num(r.tax2),
-      credit: num(r.credit),
-      total: num(r.total),
-      balance: num(r.balance),
-      status: s(r.status),
-      paymentMethod: s(r.paymentmethod),
-      currencyPrefix: await currencyPrefixFor(currencyCode),
-      notes: s(r.notes),
-      datePaid: s(r.datepaid) && !s(r.datepaid).startsWith("0000-00-00") ? s(r.datepaid) : undefined,
-      items: list<Record<string, unknown>>(r.items, "item").map((it) => ({ description: s(it.description), amount: num(it.amount) })),
-    };
+    return mapInvoice(invoiceId, raw);
   },
 
   async invoiceForPayment(invoiceId) {
-    let r: Record<string, unknown>;
-    try {
-      r = await whmcs("GetInvoice", { invoiceid: invoiceId });
-    } catch {
-      return null;
-    }
+    const r = await rawInvoice(invoiceId);
+    if (!r) return null;
     const clientId = num(r.userid);
     const c = await clientRaw(clientId);
-    const items = list<Record<string, unknown>>(r.items, "item");
-    const creditTopUp = items.length > 0 && items.every((it) => s(it.description).startsWith(CREDIT_TOPUP_PREFIX));
+    const items = list<Record<string, unknown>>(r.items, "item").map((it) => ({
+      description: s(it.description),
+      amount: num(it.amount),
+      type: s(it.type) || undefined,
+    }));
+    const creditAmount = topUpCreditAmount(items);
+    const creditTopUp = creditAmount !== null && creditAmount > 0;
     return {
       id: invoiceId,
       clientId,
@@ -542,6 +601,7 @@ export const whmcsBackend: Backend = {
       name: `${c.firstname} ${c.lastname}`.trim(),
       email: c.email,
       creditTopUp: creditTopUp || undefined,
+      creditAmount: creditTopUp ? creditAmount : undefined,
       phone: s(c.phonenumber),
       address1: s(c.address1),
       address2: s(c.address2),

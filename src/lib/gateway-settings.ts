@@ -1,6 +1,7 @@
 import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { DEFAULT_GATEWAY_FEES, type GatewayFeeRule, type GatewayFeeRules } from "./gateway-fees";
 
 /**
  * Payment gateway credentials entered in /admin/gateways. Stored in data/ (the
@@ -36,27 +37,32 @@ function envEpsSettings(): EpsSettings {
   };
 }
 
-/** The saved EPS section only (for the admin form to know whether secrets exist). */
-export async function readEpsSettingsFile(): Promise<Partial<EpsSettings> | null> {
+async function readSettingsDoc(): Promise<Record<string, unknown>> {
   try {
-    const doc = JSON.parse(await fs.readFile(FILE, "utf8")) as { eps?: Partial<EpsSettings> };
-    return doc?.eps && typeof doc.eps === "object" ? doc.eps : null;
+    const doc = JSON.parse(await fs.readFile(FILE, "utf8")) as unknown;
+    return doc && typeof doc === "object" ? (doc as Record<string, unknown>) : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
-export async function saveEpsSettings(next: EpsSettings): Promise<void> {
+async function writeSettingsDoc(doc: Record<string, unknown>): Promise<void> {
   await fs.mkdir(path.dirname(FILE), { recursive: true });
-  let doc: Record<string, unknown> = {};
-  try {
-    doc = JSON.parse(await fs.readFile(FILE, "utf8")) as Record<string, unknown>;
-  } catch {
-    /* first save */
-  }
   const tmp = `${FILE}.${process.pid}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify({ ...doc, eps: next }, null, 2), "utf8");
+  await fs.writeFile(tmp, JSON.stringify(doc, null, 2), "utf8");
   await fs.rename(tmp, FILE);
+}
+
+/** The saved EPS section only (for the admin form to know whether secrets exist). */
+export async function readEpsSettingsFile(): Promise<Partial<EpsSettings> | null> {
+  const doc = await readSettingsDoc();
+  const eps = doc.eps as Partial<EpsSettings> | undefined;
+  return eps && typeof eps === "object" ? eps : null;
+}
+
+export async function saveEpsSettings(next: EpsSettings): Promise<void> {
+  const doc = await readSettingsDoc();
+  await writeSettingsDoc({ ...doc, eps: next });
 }
 
 /** Saved admin settings win; env vars fill any field the saved file leaves blank. */
@@ -77,4 +83,34 @@ export async function resolveEpsSettings(): Promise<{ settings: EpsSettings; sou
     return { settings: merged, source: epsSettingsComplete(merged) ? (savedComplete ? "admin" : "env") : "none" };
   }
   return { settings: env, source: epsSettingsComplete(env) ? "env" : "none" };
+}
+
+function normalizeFeeRule(saved: unknown, fallback: GatewayFeeRule): GatewayFeeRule {
+  const r = saved && typeof saved === "object" ? (saved as Record<string, unknown>) : {};
+  const num = (v: unknown, def: number) => {
+    const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+    return Number.isFinite(n) ? n : def;
+  };
+  return {
+    enabled: typeof r.enabled === "boolean" ? r.enabled : fallback.enabled,
+    fixed: num(r.fixed, fallback.fixed),
+    percent: num(r.percent, fallback.percent),
+    minAmount: Math.max(0, num(r.minAmount, fallback.minAmount)),
+    maxFee: Math.max(0, num(r.maxFee, fallback.maxFee)),
+  };
+}
+
+/** Fee rules saved on /admin/gateways, or the live WHMCS defaults when not saved yet. */
+export async function resolveGatewayFees(): Promise<GatewayFeeRules> {
+  const doc = await readSettingsDoc();
+  const fees = doc.fees && typeof doc.fees === "object" ? (doc.fees as Record<string, unknown>) : {};
+  return {
+    eps: normalizeFeeRule(fees.eps, DEFAULT_GATEWAY_FEES.eps),
+    zinipay: normalizeFeeRule(fees.zinipay, DEFAULT_GATEWAY_FEES.zinipay),
+  };
+}
+
+export async function saveGatewayFees(next: GatewayFeeRules): Promise<void> {
+  const doc = await readSettingsDoc();
+  await writeSettingsDoc({ ...doc, fees: next });
 }

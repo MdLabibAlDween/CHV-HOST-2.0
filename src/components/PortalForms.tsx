@@ -1,19 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   acceptQuoteAction,
   addContactAction,
   cancelRequestAction,
   deleteContactAction,
+  setInvoiceGatewayAction,
   startTopUpAction,
   updateContactAction,
   type PortalState,
 } from "@/app/actions/portal";
 import { FormMessage, inputCls } from "./AuthForms";
-import type { CustomerContact } from "@/lib/backend/types";
+import type { CustomerContact, Invoice } from "@/lib/backend/types";
 
 function useRefreshOnOk(state: PortalState, active = true) {
   const router = useRouter();
@@ -200,39 +201,154 @@ export type PayOption = {
   id: "zinipay" | "eps";
   /** option text in the payment method dropdown */
   label: string;
-  /** single pay button label for this method */
+  /** pay button label; {amount} is replaced with the live formatted balance */
   button: string;
   action: string;
   /** short explanation under the button */
   note: string;
 };
 
+function fmtInvoiceMoney(n: number, prefix: string) {
+  return `${prefix}${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 /**
- * Invoice payment box: a "Payment method" dropdown (like WHMCS) that defaults to the gateway
- * chosen on the invoice, and shows ONE pay button for the selected gateway only.
+ * Invoice line items, totals and payment box. Changing the payment method
+ * dropdown updates the WHMCS invoice (gateway + Gateway Fees addon fee line)
+ * and refreshes the items, totals, balance and pay button live.
  */
-export function InvoicePayPicker({ options, defaultId }: { options: PayOption[]; defaultId: string }) {
-  const [selected, setSelected] = useState(defaultId);
+export function InvoicePaymentPanel({
+  initialInvoice,
+  unpaid,
+  options,
+  defaultId,
+}: {
+  initialInvoice: Invoice;
+  unpaid: boolean;
+  options: PayOption[];
+  defaultId: string;
+}) {
+  const [invoice, setInvoice] = useState(initialInvoice);
+  const [selected, setSelected] = useState(defaultId || options[0]?.id || "");
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
   const current = options.find((o) => o.id === selected) ?? options[0];
-  if (!current) return null;
+  const balanceText = fmtInvoiceMoney(invoice.balance, invoice.currencyPrefix);
+
+  const changeMethod = (next: string) => {
+    if (!current || next === selected) return;
+    const prev = selected;
+    setSelected(next);
+    setError("");
+    startTransition(async () => {
+      try {
+        const res = await setInvoiceGatewayAction(invoice.id, next);
+        if (res.ok) {
+          setInvoice(res.invoice);
+          setSelected(options.some((o) => o.id === res.invoice.paymentMethod) ? res.invoice.paymentMethod : next);
+        } else {
+          setSelected(prev);
+          setError(res.error || "Could not change the payment method.");
+        }
+      } catch {
+        setSelected(prev);
+        setError("Could not change the payment method. Please try again.");
+      }
+    });
+  };
+
   return (
-    <div className="space-y-4">
-      {options.length > 1 ? (
-        <label className="block text-sm">
-          <span className="mb-1.5 block font-medium text-ink">Payment method</span>
-          <select value={current.id} onChange={(e) => setSelected(e.target.value)} className={inputCls}>
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+    <>
+      <table className="w-full text-sm">
+        <tbody>
+          {invoice.items.map((it, i) => (
+            <tr key={`${i}-${it.description}`} className="border-b border-line">
+              <td className="px-6 py-3 text-ink">
+                {it.description}
+                {it.type === "Fee" ? (
+                  <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 align-middle text-[10px] font-semibold tracking-wide text-heading uppercase">
+                    Gateway fee
+                  </span>
+                ) : null}
+              </td>
+              <td className="px-6 py-3 text-right font-mono text-heading">{fmtInvoiceMoney(it.amount, invoice.currencyPrefix)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <dl className="space-y-1.5 p-6 text-sm">
+        <div className="flex justify-between">
+          <dt className="text-ink-dim">Subtotal</dt>
+          <dd className="font-mono text-heading">{fmtInvoiceMoney(invoice.subtotal, invoice.currencyPrefix)}</dd>
+        </div>
+        {invoice.tax > 0 ? (
+          <div className="flex justify-between">
+            <dt className="text-ink-dim">Tax</dt>
+            <dd className="font-mono text-heading">{fmtInvoiceMoney(invoice.tax, invoice.currencyPrefix)}</dd>
+          </div>
+        ) : null}
+        {invoice.credit > 0 ? (
+          <div className="flex justify-between">
+            <dt className="text-ink-dim">Credit applied</dt>
+            <dd className="font-mono text-heading">-{fmtInvoiceMoney(invoice.credit, invoice.currencyPrefix)}</dd>
+          </div>
+        ) : null}
+        <div className="flex justify-between border-t border-line pt-3 text-base">
+          <dt className="font-semibold text-heading">{unpaid ? "Balance due" : "Total"}</dt>
+          <dd className="font-mono text-xl font-bold text-heading">{fmtInvoiceMoney(unpaid ? invoice.balance : invoice.total, invoice.currencyPrefix)}</dd>
+        </div>
+      </dl>
+
+      {invoice.notes ? (
+        <div className="border-t border-line px-6 py-4">
+          <p className="text-xs font-semibold tracking-wider text-ink-dim uppercase">Notes</p>
+          <p className="mt-1 text-sm whitespace-pre-wrap text-ink">{invoice.notes}</p>
+        </div>
       ) : null}
-      <form action={current.action} method="post">
-        <button className="btn btn-primary w-full !py-3.5 text-base">{current.button}</button>
-      </form>
-      <p className="text-center text-xs text-ink-dim">{current.note}</p>
-    </div>
+
+      {unpaid ? (
+        <div className="border-t border-line p-6">
+          {current ? (
+            <div className="space-y-4">
+              {options.length > 1 ? (
+                <label className="block text-sm">
+                  <span className="mb-1.5 block font-medium text-ink">Payment method</span>
+                  <select value={selected} onChange={(e) => changeMethod(e.target.value)} disabled={pending} className={`${inputCls} disabled:opacity-60`}>
+                    {options.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  {pending ? <span className="mt-1.5 block text-xs text-ink-dim">Updating invoice total…</span> : null}
+                </label>
+              ) : null}
+              {error ? <p className="rounded-xl border border-bad/40 bg-bad/10 px-3 py-2 text-xs text-bad">{error}</p> : null}
+              <form action={current.action} method="post">
+                <button disabled={pending} className="btn btn-primary w-full !py-3.5 text-base disabled:opacity-60">
+                  {pending ? "Updating invoice…" : current.button.replace("{amount}", balanceText)}
+                </button>
+              </form>
+              <p className="text-center text-xs text-ink-dim">{current.note}</p>
+              <div className="flex justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/payments/pay-with-eps.png"
+                  width={1600}
+                  height={275}
+                  alt="Pay with EPS (Easy Payment System): Visa, Mastercard, American Express, Nagad, Rocket and others"
+                  className="h-auto w-full max-w-xl rounded-xl"
+                />
+              </div>
+            </div>
+          ) : (
+            <p className="rounded-xl border border-warn/30 bg-warn/5 px-4 py-3 text-center text-sm text-ink-dim">
+              Online payment is being set up. Please contact support to pay this invoice for now.
+            </p>
+          )}
+        </div>
+      ) : null}
+    </>
   );
 }

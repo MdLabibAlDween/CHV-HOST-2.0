@@ -12,7 +12,7 @@ customers use, without sending them to billing.chvhost.com.
 | `/account/orders` | Order history with line items, status, total and a link to the invoice. |
 | `/account/domains` | Domains with nameservers, lock, WHOIS contacts, EPP, auto-renew and ID protection. |
 | `/account/invoices` | Invoices list with **Add funds** shortcut; every row opens the invoice on chvhost.com. |
-| `/account/invoices/[id]` | Invoice with pay button (ZiniPay), **Print / PDF** link, notes, paid date, payment history for that invoice and related links. |
+| `/account/invoices/[id]` | Invoice with live **Payment method** dropdown (ZiniPay / EPS): changing it updates the WHMCS invoice and refreshes fee line/totals/balance live; **Print / PDF** link, notes, paid date, payment history for that invoice and related links. |
 | `/print/invoice/[id]` | Clean white printable invoice (use the browser's Print → Save as PDF). |
 | `/account/transactions` | All recorded payments with method, transaction ID, amount and invoice link. |
 | `/account/add-funds` | Top up account credit: choose an amount → an invoice is created → pay it with ZiniPay → the amount is added to account credit automatically (idempotent per invoice). |
@@ -47,8 +47,8 @@ that client, like WHMCS's Login as Client.
 The existing **Website storefront** API role also needs these actions (all
 granted on the live site):
 
-- Billing: `CreateInvoice`, `AddCredit`, `GetCredits`, `GetOrders`,
-  `GetTransactions`, `GetQuotes`, `AcceptQuote`
+- Billing: `CreateInvoice`, `UpdateInvoice`, `AddCredit`, `GetCredits`,
+  `GetOrders`, `GetTransactions`, `GetQuotes`, `AcceptQuote`
 - Contacts: `GetContacts`, `AddContact`, `UpdateContact`, `DeleteContact`
 - Services: `AddCancelRequest`
 - Content: `GetAnnouncements`

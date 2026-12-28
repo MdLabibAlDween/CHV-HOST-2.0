@@ -3,12 +3,16 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { backend, BackendError } from "@/lib/backend";
+import { backend, BackendError, type Invoice } from "@/lib/backend";
 import { requireCustomer } from "@/lib/session";
 import { allow } from "@/lib/rate-limit";
 import { logError } from "@/lib/error-log";
+import { epsConfigured } from "@/lib/eps";
+import { zinipayConfigured } from "@/lib/zinipay";
 
 export type PortalState = { error?: string; ok?: string } | null;
+
+export type GatewayUpdateResult = { ok: true; invoice: Invoice } | { ok: false; error: string };
 
 const field = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -120,6 +124,33 @@ export async function deleteContactAction(_prev: PortalState, form: FormData): P
   }
   revalidatePath("/account/contacts");
   return { ok: "Contact removed." };
+}
+
+/* ---------- invoice payment method ---------- */
+
+/**
+ * Changes the payment gateway on an unpaid invoice (e.g. ZiniPay <-> EPS) and
+ * syncs WHMCS so the Gateway Fees addon recalculates the fee line and totals.
+ * Returns the refreshed invoice so the invoice page can update live.
+ */
+export async function setInvoiceGatewayAction(invoiceId: number, gateway: string): Promise<GatewayUpdateResult> {
+  const c = await requireCustomer("/account/invoices");
+  if (!Number.isInteger(invoiceId) || invoiceId <= 0) return { ok: false, error: "Invoice not found." };
+  if (gateway !== "zinipay" && gateway !== "eps") return { ok: false, error: "Choose a payment method." };
+  if (gateway === "eps" && !(await epsConfigured())) return { ok: false, error: "EPS is not available right now. Please choose another payment method." };
+  if (gateway === "zinipay" && backend().kind !== "demo" && !zinipayConfigured()) {
+    return { ok: false, error: "ZiniPay is not available right now. Please choose another payment method." };
+  }
+  if (!allow(`gateway:${c.clientId}`, 30, 60_000)) return { ok: false, error: "Too many changes. Please wait a minute and try again." };
+  try {
+    const invoice = await backend().setInvoiceGateway(c.clientId, invoiceId, gateway);
+    if (!invoice) return { ok: false, error: "Invoice not found." };
+    revalidatePath(`/account/invoices/${invoiceId}`);
+    revalidatePath("/account/invoices");
+    return { ok: true, invoice };
+  } catch (e) {
+    return { ok: false, error: friendly(e, "setInvoiceGateway") };
+  }
 }
 
 /* ---------- add funds ---------- */

@@ -1,10 +1,67 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef } from "react";
+import { createContext, useContext, useActionState, useRef, useState, type ReactNode } from "react";
 import { setCartDomainAction, setCartFieldsAction, setCycleAction, placeOrderAction } from "@/app/actions/customer";
+import type { Currency } from "@/lib/types";
 import { FormMessage, inputCls } from "./AuthForms";
 import { RootPasswordField } from "./ServerSetup";
+
+type FeeInfo = { amount: number; note: string };
+
+type PaymentMethodCtx = { selected: string; setSelected: (method: string) => void };
+const PaymentMethodContext = createContext<PaymentMethodCtx | null>(null);
+
+/** Shares the selected gateway between the checkout form and the order summary. */
+export function PaymentMethodProvider({ initial, children }: { initial: string; children: ReactNode }) {
+  const [selected, setSelected] = useState(initial);
+  return <PaymentMethodContext.Provider value={{ selected, setSelected }}>{children}</PaymentMethodContext.Provider>;
+}
+
+function cartMoney(n: number, currency: Pick<Currency, "code" | "prefix" | "suffix">) {
+  const suffix = currency.suffix && currency.suffix.trim() !== currency.code ? currency.suffix : "";
+  return `${currency.prefix}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}${suffix}`;
+}
+
+/** Order summary totals that update live when the payment method changes. */
+export function CheckoutTotals({
+  subtotal,
+  currency,
+  hasUnpriced,
+  fees,
+}: {
+  subtotal: number;
+  currency: Pick<Currency, "code" | "prefix" | "suffix">;
+  hasUnpriced: boolean;
+  fees: Record<string, FeeInfo>;
+}) {
+  const ctx = useContext(PaymentMethodContext);
+  const fee = (ctx && fees[ctx.selected]) || { amount: 0, note: "" };
+  const total = subtotal + fee.amount;
+  const plus = hasUnpriced ? "+" : "";
+  return (
+    <>
+      <div className="mt-4 flex justify-between border-t border-line pt-4 text-sm">
+        <span className="text-ink-dim">Subtotal</span>
+        <span className="font-mono text-heading">
+          {cartMoney(subtotal, currency)}
+          {plus}
+        </span>
+      </div>
+      <div className="mt-2 flex justify-between text-sm">
+        <span className="text-ink-dim">Payment fee{fee.amount > 0 && fee.note ? ` (${fee.note})` : ""}</span>
+        <span className="font-mono text-heading">{fee.amount > 0 ? cartMoney(fee.amount, currency) : "No fee"}</span>
+      </div>
+      <div className="mt-4 flex justify-between border-t border-line pt-4">
+        <span className="font-semibold text-heading">Due today</span>
+        <span className="font-mono text-lg font-bold text-heading">
+          {cartMoney(total, currency)}
+          {plus}
+        </span>
+      </div>
+    </>
+  );
+}
 
 export function DomainAttach({ id, value }: { id: string; value?: string }) {
   const [state, action, pending] = useActionState(setCartDomainAction, null);
@@ -101,19 +158,30 @@ export function CycleSelect({ id, value, options }: { id: string; value: string;
 
 export function PlaceOrderForm({
   methods,
-  total,
+  subtotal,
+  currency,
+  hasUnpriced = false,
+  fees = {},
   servers = [],
   transfers = [],
 }: {
   methods: { module: string; name: string }[];
-  total: string;
+  subtotal: number;
+  currency: Currency;
+  hasUnpriced?: boolean;
+  /** gateway module -> fee estimate (amount + short label such as "EPS 3%") */
+  fees?: Record<string, FeeInfo>;
   /** VPS / RDP / dedicated items that need a root password */
   servers?: { id: string; title: string; hostname: string }[];
   /** domain transfers that need the EPP code */
   transfers?: { id: string; domain: string }[];
 }) {
   const [state, action, pending] = useActionState(placeOrderAction, null);
-  const defaultModule = methods.some((m) => m.module === "zinipay") ? "zinipay" : methods[0]?.module;
+  const ctx = useContext(PaymentMethodContext);
+  const fallback = methods.some((m) => m.module === "zinipay") ? "zinipay" : methods[0]?.module ?? "";
+  const selected = ctx && methods.some((m) => m.module === ctx.selected) ? ctx.selected : fallback;
+  const selectedFee = fees[selected]?.amount ?? 0;
+  const totalText = `${cartMoney(subtotal + selectedFee, currency)}${hasUnpriced ? "+" : ""}`;
   return (
     <form action={action} className="space-y-5">
       {transfers.length ? (
@@ -147,16 +215,29 @@ export function PlaceOrderForm({
       <fieldset>
         <legend className="mb-3 text-sm font-semibold text-heading">Payment method</legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          {methods.map((m) => (
-            <label key={m.module} className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-ink has-[:checked]:border-blue-400 has-[:checked]:bg-blue-600/10">
-              <input type="radio" name="payment" value={m.module} defaultChecked={m.module === defaultModule} className="accent-blue-600" />
-              <span>
-                {m.name}
-                {m.module === "eps" ? <span className="block text-xs text-ink-dim">Cards, bank &amp; mobile wallets</span> : null}
-                {m.module === "zinipay" ? <span className="block text-xs text-ink-dim">bKash only</span> : null}
-              </span>
-            </label>
-          ))}
+          {methods.map((m) => {
+            const info = fees[m.module];
+            const desc = m.module === "eps" ? "Cards, bank & mobile wallets" : m.module === "zinipay" ? "bKash only" : "";
+            return (
+              <label key={m.module} className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-ink has-[:checked]:border-blue-400 has-[:checked]:bg-blue-600/10">
+                <input
+                  type="radio"
+                  name="payment"
+                  value={m.module}
+                  checked={selected === m.module}
+                  onChange={() => ctx?.setSelected(m.module)}
+                  className="accent-blue-600"
+                />
+                <span>
+                  {m.name}
+                  <span className="block text-xs text-ink-dim">
+                    {desc ? `${desc} · ` : ""}
+                    {info && info.amount > 0 ? `${info.note || "Gateway"} fee ${cartMoney(info.amount, currency)}` : "No gateway fee"}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
         </div>
       </fieldset>
       <label className="flex items-start gap-2 text-sm text-ink-dim">
@@ -165,7 +246,7 @@ export function PlaceOrderForm({
       </label>
       <FormMessage state={state} />
       <button disabled={pending} className="btn btn-primary w-full !py-3.5 text-base disabled:opacity-60">
-        {pending ? "Placing order…" : `Place order · ${total}`}
+        {pending ? "Placing order…" : `Place order · ${totalText}`}
       </button>
       <p className="text-center text-xs text-ink-dim">You pay on the next step. Card and wallet details are entered only on the payment provider&apos;s secure page.</p>
     </form>

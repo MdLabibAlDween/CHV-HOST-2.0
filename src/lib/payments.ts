@@ -44,6 +44,8 @@ export interface PaymentEntry {
   recordingAt?: string;
   /** true for invoices created by the "Add funds" page: paying them adds account credit */
   creditTopUp?: boolean;
+  /** the top-up credit amount in the invoice currency (excludes any gateway fee) */
+  creditAmount?: number;
   /** set once the top-up credit has been added to the client account */
   creditApplied?: boolean;
 }
@@ -92,6 +94,13 @@ async function bdtCharge(currencyCode: string, balance: number): Promise<{ charg
 /** Creates a ZiniPay invoice for the balance of a WHMCS invoice the customer owns. */
 export async function startPayment(clientId: number, invoiceId: number, origin: string): Promise<StartResult> {
   const b = backend();
+  try {
+    const synced = await b.setInvoiceGateway(clientId, invoiceId, "zinipay");
+    if (!synced) return { ok: false, reason: "not-found" };
+  } catch (e) {
+    void logError("pay", "payment could not start", `invoice ${invoiceId}: gateway sync failed: ${e instanceof Error ? e.message : String(e)}`);
+    return { ok: false, reason: "unavailable" };
+  }
   const inv = await b.invoiceForPayment(invoiceId);
   if (!inv || inv.clientId !== clientId) return { ok: false, reason: "not-found" };
   if (inv.status !== "Unpaid" || inv.balance <= 0) return { ok: false, reason: "not-unpaid" };
@@ -124,6 +133,7 @@ export async function startPayment(clientId: number, invoiceId: number, origin: 
       status: "created",
       createdAt: new Date().toISOString(),
       creditTopUp: inv.creditTopUp || undefined,
+      creditAmount: inv.creditAmount,
     });
     await write(entries);
   });
@@ -141,6 +151,13 @@ function epsPhone(v?: string): string {
 /** Starts an EPS hosted payment for the balance of a WHMCS invoice the customer owns. */
 export async function startEpsPayment(clientId: number, invoiceId: number, origin: string, ip?: string): Promise<StartResult> {
   const b = backend();
+  try {
+    const synced = await b.setInvoiceGateway(clientId, invoiceId, "eps");
+    if (!synced) return { ok: false, reason: "not-found" };
+  } catch (e) {
+    void logError("pay", "EPS payment could not start", `invoice ${invoiceId}: gateway sync failed: ${e instanceof Error ? e.message : String(e)}`);
+    return { ok: false, reason: "unavailable" };
+  }
   const inv = await b.invoiceForPayment(invoiceId);
   if (!inv || inv.clientId !== clientId) return { ok: false, reason: "not-found" };
   if (inv.status !== "Unpaid" || inv.balance <= 0) return { ok: false, reason: "not-unpaid" };
@@ -189,6 +206,7 @@ export async function startEpsPayment(clientId: number, invoiceId: number, origi
       status: "created",
       createdAt: new Date().toISOString(),
       creditTopUp: inv.creditTopUp || undefined,
+      creditAmount: inv.creditAmount,
     });
     await write(entries);
   });
@@ -279,8 +297,8 @@ function settle(find: SettleFind, check: (entry: PaymentEntry) => Promise<Gatewa
       }
     }
     if (entry.creditTopUp && !entry.creditApplied) {
-      // invoice is paid in WHMCS; now add the same amount to the client's account credit
-      await b.applyTopUpCredit(entry.clientId, entry.invoiceId, entry.invoiceAmount ?? entry.amount);
+      // invoice is paid in WHMCS; add the top-up amount (not the gateway fee) to account credit
+      await b.applyTopUpCredit(entry.clientId, entry.invoiceId, entry.creditAmount ?? entry.invoiceAmount ?? entry.amount);
       entry.creditApplied = true;
       await write(entries);
     }

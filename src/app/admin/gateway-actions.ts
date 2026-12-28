@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin-auth";
 import { epsTestLogin } from "@/lib/eps";
-import { readEpsSettingsFile, resolveEpsSettings, saveEpsSettings, type EpsSettings } from "@/lib/gateway-settings";
+import { readEpsSettingsFile, resolveEpsSettings, saveEpsSettings, saveGatewayFees, type EpsSettings } from "@/lib/gateway-settings";
+import type { GatewayFeeRule } from "@/lib/gateway-fees";
 
 const BACK = "/admin/gateways";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -49,6 +50,34 @@ export async function saveEpsSettingsAction(form: FormData): Promise<void> {
   revalidatePath("/admin/gateways");
   revalidatePath("/checkout");
   backWith("ok", next.enabled ? "EPS settings saved. EPS is now available at checkout and on invoices." : "EPS settings saved (EPS is turned off).");
+}
+
+/** Saves the fee rules mirrored from the WHMCS Gateway Fees addon. */
+export async function saveGatewayFeesAction(form: FormData): Promise<void> {
+  await requireAdmin();
+  const readNumber = (key: string, label: string, min?: number): number => {
+    const raw = str(form, key);
+    const n = raw === "" ? 0 : Number(raw);
+    if (!Number.isFinite(n)) backWith("err", `${label} must be a number.`);
+    if (min !== undefined && n < min) backWith("err", `${label} cannot be below ${min}.`);
+    return Math.round(n * 10000) / 10000;
+  };
+  const readRule = (key: "eps" | "zinipay", label: string): GatewayFeeRule => ({
+    enabled: checked(form, `${key}_enabled`),
+    fixed: readNumber(`${key}_fixed`, `${label} fixed fee`),
+    percent: readNumber(`${key}_percent`, `${label} percentage fee`),
+    minAmount: readNumber(`${key}_minAmount`, `${label} minimum amount`, 0),
+    maxFee: readNumber(`${key}_maxFee`, `${label} maximum fee`, 0),
+  });
+  const next = { eps: readRule("eps", "EPS"), zinipay: readRule("zinipay", "ZiniPay") };
+  try {
+    await saveGatewayFees(next);
+  } catch (e) {
+    backWith("err", `Could not save the gateway fee settings: ${(e as Error).message}`);
+  }
+  revalidatePath("/admin/gateways");
+  revalidatePath("/checkout");
+  backWith("ok", "Gateway fee settings saved. They now mirror the WHMCS Gateway Fees addon.");
 }
 
 /** Calls EPS GetToken with the saved credentials and reports whether EPS accepts them. */
