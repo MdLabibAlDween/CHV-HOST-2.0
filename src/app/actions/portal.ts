@@ -145,8 +145,6 @@ export async function setInvoiceGatewayAction(invoiceId: number, gateway: string
   try {
     const invoice = await backend().setInvoiceGateway(c.clientId, invoiceId, gateway);
     if (!invoice) return { ok: false, error: "Invoice not found." };
-    revalidatePath(`/account/invoices/${invoiceId}`);
-    revalidatePath("/account/invoices");
     return { ok: true, invoice };
   } catch (e) {
     return { ok: false, error: friendly(e, "setInvoiceGateway") };
