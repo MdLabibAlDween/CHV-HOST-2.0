@@ -195,3 +195,44 @@ export function PrintButton() {
     </button>
   );
 }
+
+export type PayOption = {
+  id: "zinipay" | "eps";
+  /** option text in the payment method dropdown */
+  label: string;
+  /** single pay button label for this method */
+  button: string;
+  action: string;
+  /** short explanation under the button */
+  note: string;
+};
+
+/**
+ * Invoice payment box: a "Payment method" dropdown (like WHMCS) that defaults to the gateway
+ * chosen on the invoice, and shows ONE pay button for the selected gateway only.
+ */
+export function InvoicePayPicker({ options, defaultId }: { options: PayOption[]; defaultId: string }) {
+  const [selected, setSelected] = useState(defaultId);
+  const current = options.find((o) => o.id === selected) ?? options[0];
+  if (!current) return null;
+  return (
+    <div className="space-y-4">
+      {options.length > 1 ? (
+        <label className="block text-sm">
+          <span className="mb-1.5 block font-medium text-ink">Payment method</span>
+          <select value={current.id} onChange={(e) => setSelected(e.target.value)} className={inputCls}>
+            {options.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <form action={current.action} method="post">
+        <button className="btn btn-primary w-full !py-3.5 text-base">{current.button}</button>
+      </form>
+      <p className="text-center text-xs text-ink-dim">{current.note}</p>
+    </div>
+  );
+}

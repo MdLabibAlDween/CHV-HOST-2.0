@@ -21,7 +21,7 @@ export default async function AddFundsPage() {
     <div className="space-y-6">
       <PageTitle title="Add funds" />
       <p className="-mt-4 text-sm text-ink-dim">
-        Add money to your account credit now and it is used automatically on your next invoices. You can pay the top-up invoice with bKash, Nagad, Rocket or card.
+        Add money to your account credit now and it is used automatically on your next invoices. You can pay the top-up invoice with bKash via ZiniPay, or by card, bank or mobile wallet via EPS.
       </p>
       {problem ? (
         <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-ink-dim">{problem}</p>

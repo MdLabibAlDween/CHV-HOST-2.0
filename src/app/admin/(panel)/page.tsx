@@ -110,7 +110,7 @@ export default async function Dashboard() {
           </form>
         </Card>
 
-        <Card title="Online payments" sub="ZiniPay and EPS: bKash, Nagad, Rocket, cards and mobile wallets">
+        <Card title="Online payments" sub="ZiniPay: bKash · EPS: cards, bank & mobile wallets">
           <div className="flex flex-wrap items-center gap-2">
             <Status ok={zinipayConfigured()} label={zinipayConfigured() ? "ZiniPay API key set" : "ZiniPay not set up"} />
             <Status ok={epsOn} label={epsOn ? "EPS ready" : "EPS not configured"} />

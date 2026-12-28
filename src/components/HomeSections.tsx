@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { PaymentLogos } from "./PaymentLogos";
 import { Reveal } from "./fx";
 
 function Glyph({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
@@ -299,9 +298,16 @@ export function InfraStrip() {
           ))}
         </ul>
       </div>
-      <div className="mx-auto mt-8 flex max-w-7xl flex-col items-center gap-3 px-4 sm:flex-row sm:justify-center sm:px-6">
-        <span className="text-sm text-ink-dim">Pay with</span>
-        <PaymentLogos className="justify-center" />
+      <div className="mx-auto mt-8 max-w-4xl px-4 sm:px-6">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/payments/pay-with-eps.png"
+          width={1600}
+          height={275}
+          loading="lazy"
+          alt="Pay with EPS (Easy Payment System): Visa, Mastercard, American Express, Nagad, Rocket and others"
+          className="h-auto w-full rounded-xl"
+        />
       </div>
     </section>
   );

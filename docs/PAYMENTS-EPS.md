@@ -6,13 +6,14 @@ service or adds account credit as usual.
 
 | Gateway | Methods | WHMCS module | Credentials |
 |---|---|---|---|
-| ZiniPay | bKash, Nagad, Rocket, cards | `zinipay` (or `ZINIPAY_WHMCS_GATEWAY`) | server env `ZINIPAY_API_KEY`, `ZINIPAY_BASE_URL` |
-| EPS (Easy Payment System, eps.com.bd) | Cards, bank, mobile wallets | `eps` (or `EPS_WHMCS_GATEWAY`) | saved on `/admin/gateways` (or `EPS_*` env vars) |
+| ZiniPay | bKash (only bKash is offered on ZiniPay for now) | `zinipay` (or `ZINIPAY_WHMCS_GATEWAY`) | server env `ZINIPAY_API_KEY`, `ZINIPAY_BASE_URL` |
+| EPS (Easy Payment System, eps.com.bd) | Cards, bank & mobile wallets (everything else) | `eps` (or `EPS_WHMCS_GATEWAY`) | saved on `/admin/gateways` (or `EPS_*` env vars) |
 
 ## Checkout
 
 - `GetPaymentMethods` from WHMCS lists the active gateways. The checkout shows
-  **ZiniPay** and **EPS** (ZiniPay is preselected). Only gateways the site can
+  **ZiniPay (bKash)** — labelled "bKash only" — and **EPS** ("Cards, bank &
+  mobile wallets"), with ZiniPay preselected. Only gateways the site can
   actually complete are offered: EPS appears once its credentials are saved;
   unknown WHMCS gateways are hidden.
 - The chosen module (`zinipay` or `eps`) is stored on the new invoice through
@@ -20,9 +21,12 @@ service or adds account credit as usual.
 
 ## Paying an invoice (EPS)
 
-1. On `/account/invoices/{id}` the customer sees a **ZiniPay** button (bKash /
-   Nagad / Rocket / Card) and, once configured, an **EPS** button (Card / Bank /
-   Wallet). `POST /account/invoices/{id}/eps` calls `startEpsPayment()`.
+1. On `/account/invoices/{id}` the customer picks a gateway from a **Payment
+   method** dropdown: **ZiniPay (bKash)** or **EPS — Cards, bank & mobile
+   wallets**. The gateway chosen on the invoice (e.g. at checkout) comes first
+   and is selected by default; only that gateway's single **Pay** button is
+   shown. Choosing EPS posts to `/account/invoices/{id}/eps` and calls
+   `startEpsPayment()`.
 2. `src/lib/eps.ts` authenticates with EPS (`POST /v1/Auth/GetToken`, HMAC-SHA512
    `x-hash`), then calls `InitializeEPS` with the invoice amount in BDT, the
    customer's billing details and the return URL. Non-BDT invoices are converted

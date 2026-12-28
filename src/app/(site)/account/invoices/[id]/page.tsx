@@ -4,6 +4,7 @@ import { backend, CREDIT_TOPUP_PREFIX } from "@/lib/backend";
 import { requireCustomer } from "@/lib/session";
 import { fmtDate, fmtMoney, StatusBadge } from "@/components/PortalUi";
 import { Steps } from "@/components/Steps";
+import { InvoicePayPicker, type PayOption } from "@/components/PortalForms";
 import { zinipayConfigured } from "@/lib/zinipay";
 import { epsConfigured } from "@/lib/eps";
 
@@ -47,6 +48,36 @@ export default async function InvoicePage({
   const zpReady = zinipayConfigured();
   const epsReady = await epsConfigured();
   const ziniAvailable = zpReady || b.kind === "demo";
+
+  // Payment dropdown: ZiniPay (bKash) and EPS (cards, bank & mobile wallets). The gateway
+  // chosen on the invoice (e.g. at checkout) comes first and is selected by default, and
+  // only that gateway's pay button is shown.
+  const balanceText = fmtMoney(inv.balance, inv.currencyPrefix);
+  const payOptions: PayOption[] = [];
+  if (ziniAvailable) {
+    payOptions.push({
+      id: "zinipay",
+      label: "ZiniPay (bKash)",
+      button: `Pay ${balanceText} with bKash`,
+      action: `/account/invoices/${inv.id}/pay`,
+      note:
+        b.kind === "demo" && !zpReady
+          ? "Demo mode: this marks the invoice paid without taking money."
+          : "You pay with bKash on ZiniPay's secure page, then come straight back here.",
+    });
+  }
+  if (epsReady) {
+    payOptions.push({
+      id: "eps",
+      label: "EPS — Cards, bank & mobile wallets",
+      button: `Pay ${balanceText} with Card / Bank / Mobile Wallet (EPS)`,
+      action: `/account/invoices/${inv.id}/eps`,
+      note: "You pay by card, bank or mobile wallet on EPS's secure page, then come straight back here.",
+    });
+  }
+  const wanted = inv.paymentMethod.toLowerCase();
+  const defaultPay = payOptions.find((o) => o.id === wanted)?.id ?? payOptions[0]?.id ?? "";
+  const orderedPay = defaultPay ? [...payOptions].sort((a, b) => (a.id === defaultPay ? -1 : b.id === defaultPay ? 1 : 0)) : payOptions;
 
   return (
     <div className="max-w-3xl">
@@ -119,49 +150,25 @@ export default async function InvoicePage({
 
         {unpaid ? (
           <div className="border-t border-line p-6">
-            {ziniAvailable || epsReady ? (
-              <div className="space-y-3">
-                {ziniAvailable ? (
-                  <form action={`/account/invoices/${inv.id}/pay`} method="post">
-                    <button className="btn btn-primary w-full !py-3.5 text-base">
-                      Pay {fmtMoney(inv.balance, inv.currencyPrefix)} with bKash / Nagad / Rocket / Card
-                    </button>
-                  </form>
-                ) : null}
-                {epsReady ? (
-                  <form action={`/account/invoices/${inv.id}/eps`} method="post">
-                    <button className={`${ziniAvailable ? "btn btn-ghost border border-line" : "btn btn-primary"} w-full !py-3.5 text-base`}>
-                      Pay {fmtMoney(inv.balance, inv.currencyPrefix)} with Card / Bank / Wallet (EPS)
-                    </button>
-                  </form>
-                ) : null}
-              </div>
+            {orderedPay.length ? (
+              <>
+                <InvoicePayPicker options={orderedPay} defaultId={defaultPay} />
+                <div className="mt-5 flex justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/payments/pay-with-eps.png"
+                    width={1600}
+                    height={275}
+                    alt="Pay with EPS (Easy Payment System): Visa, Mastercard, American Express, Nagad, Rocket and others"
+                    className="h-auto w-full max-w-xl rounded-xl"
+                  />
+                </div>
+              </>
             ) : (
               <p className="rounded-xl border border-warn/30 bg-warn/5 px-4 py-3 text-center text-sm text-ink-dim">
                 Online payment is being set up. Please contact support to pay this invoice for now.
               </p>
             )}
-            {ziniAvailable || epsReady ? (
-              <div className="mt-5 flex flex-col items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/payments/pay-with-eps.png"
-                  width={1600}
-                  height={275}
-                  alt="Pay with EPS (Easy Payment System): Visa, Mastercard, American Express, Nagad, Rocket and others"
-                  className="h-auto w-full max-w-xl rounded-xl"
-                />
-                <p className="text-center text-xs text-ink-dim">
-                  {b.kind === "demo" && !zpReady
-                    ? "Demo mode: this marks the invoice paid without taking money."
-                    : epsReady && ziniAvailable
-                      ? "Choose ZiniPay for bKash, Nagad, Rocket and cards, or EPS for cards, bank and mobile wallets. You come straight back here when it is done."
-                      : epsReady
-                        ? "Pay securely by card, bank or mobile wallet through EPS. You come straight back here when it is done."
-                        : "Pay securely with bKash, Nagad, Rocket or card through ZiniPay. You come straight back here when it is done."}
-                </p>
-              </div>
-            ) : null}
           </div>
         ) : null}
       </div>

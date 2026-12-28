@@ -153,7 +153,7 @@ export function PlaceOrderForm({
               <span>
                 {m.name}
                 {m.module === "eps" ? <span className="block text-xs text-ink-dim">Cards, bank &amp; mobile wallets</span> : null}
-                {m.module === "zinipay" ? <span className="block text-xs text-ink-dim">bKash, Nagad, Rocket &amp; cards</span> : null}
+                {m.module === "zinipay" ? <span className="block text-xs text-ink-dim">bKash only</span> : null}
               </span>
             </label>
           ))}

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s | CHV Host",
   },
   description:
-    "NVMe and LiteSpeed web hosting, BDIX hosting, VPS, RDP and domains for Bangladesh. Pay with bKash, Nagad, Rocket or card.",
+    "NVMe and LiteSpeed web hosting, BDIX hosting, VPS, RDP and domains for Bangladesh. Pay with bKash, cards, bank or mobile wallets.",
   openGraph: { images: ["/brand/logo.png"], siteName: "CHV Host" },
 };
 

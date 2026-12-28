@@ -25,7 +25,7 @@ export default async function GatewaysAdmin({ searchParams }: { searchParams: Pr
       <Flash ok={one(sp.ok)} err={one(sp.err)} />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="ZiniPay" sub="bKash, Nagad, Rocket and cards">
+        <Card title="ZiniPay" sub="bKash">
           <div className="flex flex-wrap items-center gap-2">
             <Status ok={zp} label={zp ? "Configured (API key set)" : "Not configured"} />
           </div>
