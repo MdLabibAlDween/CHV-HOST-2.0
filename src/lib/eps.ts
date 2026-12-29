@@ -31,10 +31,11 @@ export async function epsConfigured(): Promise<boolean> {
   return settings.enabled && epsSettingsComplete(settings);
 }
 
-const tokens = new Map<string, { token: string; exp: number }>();
-const cacheKey = (st: EpsSettings) => `${epsBase(st)}|${st.username}|${st.password.length}|${st.hashKey.length}`;
-
-async function requestToken(st: EpsSettings): Promise<{ token: string; exp: number } | { error: string }> {
+// EPS tokens expire after about two minutes and its expireDate is in Bangladesh
+// local time with no timezone (its server clock also drifts). Caching them broke
+// InitializeEPS with HTTP 404 once the cached token had quietly expired, so log
+// in fresh for every operation instead — GetToken is cheap and always reliable.
+async function requestToken(st: EpsSettings): Promise<{ token: string } | { error: string }> {
   try {
     const res = await fetch(`${epsBase(st)}/v1/Auth/GetToken`, {
       method: "POST",
@@ -46,23 +47,18 @@ async function requestToken(st: EpsSettings): Promise<{ token: string; exp: numb
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     const token = s(json.token);
     if (!res.ok || !token) return { error: s(json.errorMessage) || s(json.message) || `HTTP ${res.status}` };
-    const parsed = Date.parse(s(json.expireDate));
-    return { token, exp: Number.isFinite(parsed) ? parsed : Date.now() + 5 * 60_000 };
+    return { token };
   } catch (e) {
     return { error: (e as Error).message };
   }
 }
 
 async function getToken(st: EpsSettings): Promise<string | null> {
-  const key = cacheKey(st);
-  const hit = tokens.get(key);
-  if (hit && hit.exp > Date.now() + 60_000) return hit.token;
   const fresh = await requestToken(st);
   if ("error" in fresh) {
     void logError("pay", "EPS login failed", `EPS GetToken: ${fresh.error}`.slice(0, 300));
     return null;
   }
-  tokens.set(key, fresh);
   return fresh.token;
 }
 
@@ -79,7 +75,6 @@ export async function epsTestLogin(st: EpsSettings): Promise<{ ok: boolean; mess
     });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (res.ok && s(json.token)) {
-      tokens.delete(cacheKey(st));
       return { ok: true, message: "EPS login worked — the credentials are valid." };
     }
     return { ok: false, message: s(json.errorMessage) || s(json.message) || `EPS answered HTTP ${res.status}` };
@@ -119,8 +114,6 @@ export interface EpsInitResult {
 export async function epsInitialize(p: EpsInitInput): Promise<EpsInitResult | null> {
   const { settings: st } = await resolveEpsSettings();
   if (!st.enabled || !epsSettingsComplete(st)) return null;
-  const token = await getToken(st);
-  if (!token) return null;
   const body = {
     merchantId: st.merchantId,
     storeId: st.storeId,
@@ -163,19 +156,29 @@ export async function epsInitialize(p: EpsInitInput): Promise<EpsInitResult | nu
     ProductList: [],
   };
   try {
-    const res = await fetch(`${epsBase(st)}/v1/EPSEngine/InitializeEPS`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "x-hash": epsHash(p.merchantTransactionId, st.hashKey),
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-      cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
-    });
-    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    let res: Response | null = null;
+    let json: Record<string, unknown> = {};
+    // EPS answers 404 for an invalid/expired bearer token; retry once with a brand new login.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const token = await getToken(st);
+      if (!token) return null;
+      res = await fetch(`${epsBase(st)}/v1/EPSEngine/InitializeEPS`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "x-hash": epsHash(p.merchantTransactionId, st.hashKey),
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      });
+      json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if ((res.status === 404 || res.status === 401) && attempt === 0) continue;
+      break;
+    }
+    if (!res) return null;
     const redirect = s(json.RedirectURL);
     if (!res.ok || !redirect || s(json.ErrorMessage) || s(json.ErrorCode)) {
       void logError(
@@ -214,16 +217,24 @@ export interface EpsVerification {
 export async function epsVerify(merchantTransactionId: string): Promise<EpsVerification | null> {
   const { settings: st } = await resolveEpsSettings();
   if (!epsSettingsComplete(st) || !merchantTransactionId) return null;
-  const token = await getToken(st);
-  if (!token) return null;
   try {
     const url = `${epsBase(st)}/v1/EPSEngine/CheckMerchantTransactionStatus?merchantTransactionId=${encodeURIComponent(merchantTransactionId)}`;
-    const res = await fetch(url, {
-      headers: { Accept: "application/json", "x-hash": epsHash(merchantTransactionId, st.hashKey), Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-    });
-    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    let res: Response | null = null;
+    let json: Record<string, unknown> = {};
+    // EPS answers 404 for an invalid/expired bearer token; retry once with a brand new login.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const token = await getToken(st);
+      if (!token) return null;
+      res = await fetch(url, {
+        headers: { Accept: "application/json", "x-hash": epsHash(merchantTransactionId, st.hashKey), Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      });
+      json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if ((res.status === 404 || res.status === 401) && attempt === 0) continue;
+      break;
+    }
+    if (!res) return null;
     if (!res.ok) return { status: "Unknown" };
     const raw = s(json.Status ?? json.status).toLowerCase();
     const status = raw === "success" ? "Success" : raw === "failed" || raw === "fail" ? "Failed" : raw === "pending" ? "Pending" : "Unknown";
